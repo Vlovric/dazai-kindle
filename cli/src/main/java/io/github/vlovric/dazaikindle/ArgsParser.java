@@ -37,7 +37,7 @@ public class ArgsParser {
     @Option(name = "--debug", usage = "Write intermediate artifacts to a debug run directory")
     private boolean debug = false;
 
-    @Option(name = "--calibrate", usage = "Optional path to calibration file (e.g. 'Heading - 123')")
+    @Option(name = "--calibrate", usage = "Optional path to calibration file for .epub books (e.g. 'Heading - 123'; not needed for .azw3/.mobi)")
     private File calibrate;
 
     @Option(name = "--print-calibration-template", usage = "Write calibration template to path, then exit")

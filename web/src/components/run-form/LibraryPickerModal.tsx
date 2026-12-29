@@ -19,7 +19,7 @@ export function LibraryPickerModal({ type, initialSelected, onCancel, onConfirm 
     type: ArtifactType
     initialSelected: string | null
     onCancel: () => void
-    onConfirm: (name: string) => void
+    onConfirm: (name: string, format: string | null) => void
 }) {
     const [search, setSearch] = useState("")
     const [page, setPage] = useState(0)
@@ -28,6 +28,7 @@ export function LibraryPickerModal({ type, initialSelected, onCancel, onConfirm 
     const [loading, setLoading] = useState(true)
     const [error, setError] = useState<string | null>(null)
     const [selected, setSelected] = useState<string | null>(initialSelected)
+    const [selectedFormat, setSelectedFormat] = useState<string | null>(null)
 
     useEffect(() => {
         listFiles(type, search, page)
@@ -62,7 +63,11 @@ export function LibraryPickerModal({ type, initialSelected, onCancel, onConfirm 
                     <button
                         type="button"
                         disabled={!selected}
-                        onClick={() => selected && onConfirm(selected)}
+                        onClick={() => {
+                            if (!selected) return
+                            const resolvedFormat = selectedFormat ?? items.find((i) => i.name === selected)?.format ?? null
+                            onConfirm(selected, resolvedFormat)
+                        }}
                         className="bg-primary text-on-primary rounded-lg px-md py-sm text-label-md font-body disabled:opacity-50 disabled:cursor-not-allowed"
                     >
                         Confirm Selection
@@ -86,7 +91,10 @@ export function LibraryPickerModal({ type, initialSelected, onCancel, onConfirm 
                     <button
                         key={item.name}
                         type="button"
-                        onClick={() => setSelected(item.name)}
+                        onClick={() => {
+                            setSelected(item.name)
+                            setSelectedFormat(item.format ?? null)
+                        }}
                         className={`border rounded-lg px-md py-lg text-label-md font-body text-center transition-colors ${selected === item.name
                             ? "border-primary bg-secondary-container text-on-secondary-container"
                             : "border-outline-variant hover:border-primary text-on-surface"

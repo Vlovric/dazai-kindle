@@ -8,11 +8,13 @@ import { saveFile } from "../../utils/saveFile"
 export function CalibrationRun() {
     const [draftId, setDraftId] = useState<string | null>(null)
     const [bookRef, setBookRef] = useState<string | null>(null)
+    const [bookFormat, setBookFormat] = useState<string | null>(null)
     const [debugMode, setDebugMode] = useState(false)
     const [submitting, setSubmitting] = useState(false)
     const [error, setError] = useState<string | null>(null)
     const [saved, setSaved] = useState(false)
 
+    const isKindleBinary = bookFormat === ".azw3" || bookFormat === ".mobi"
     const canGenerate = Boolean(bookRef) && !submitting
 
     async function handleGenerate() {
@@ -38,7 +40,20 @@ export function CalibrationRun() {
             <h2 className="font-headline text-headline-md text-primary mb-xl">Generate Calibration File</h2>
 
             <RunStep step={1} label="Select Book">
-                <ArtifactField type="book" draftId={draftId} onDraftIdResolved={setDraftId} onRefChange={setBookRef} />
+                <ArtifactField
+                    type="book"
+                    draftId={draftId}
+                    onDraftIdResolved={setDraftId}
+                    onRefChange={setBookRef}
+                    onFormatChange={setBookFormat}
+                />
+                {isKindleBinary && (
+                    <div className="mt-sm bg-surface border border-outline-variant rounded-lg px-md py-sm">
+                        <p className="font-body text-body-md text-secondary">
+                            Note: Calibration is not required for AZW3/MOBI files — exact Kindle locations are read directly during Full Run and Headings Only runs. You can still export the heading list here if needed.
+                        </p>
+                    </div>
+                )}
             </RunStep>
 
             <RunStep step={2} label="Debug Mode">

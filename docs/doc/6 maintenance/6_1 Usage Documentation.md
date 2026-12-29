@@ -7,7 +7,7 @@ DazaiKindle extracts highlights, notes, and bookmarks from a Kindle clippings fi
 ## Prerequisites
 
 - **Java 21+** on PATH
-- [**Calibre**](https://calibre-ebook.com/download) (`ebook-convert`) on PATH — required only when the book is `.azw3` or `.mobi`
+- [**Calibre**](https://calibre-ebook.com/download) (`ebook-convert`) on PATH — optional; only needed as a fallback if a legacy `.azw3`/`.mobi` book has no embedded NCX index
 - [**Fyodor**](https://github.com/rc2dev/fyodor) Ruby gem (`fyodor`) on PATH — required for parsing Kindle clippings
 - A configured `~/.config/fyodor/fyodor.toml` with an `[output]` section
 
@@ -28,12 +28,20 @@ The tool has three modes. Which mode is active depends on the flags you provide.
 | **Headings only** | `--book`, `--headings-only` | Inspect all TOC headings with their computed Kindle locations |
 | **Normal run** | `--book`, `--clippings`, `--template` | Full extraction: clippings grouped under headings and rendered to a file |
 
-`--calibrate` is **optional** for modes 2 and 3. Providing a calibration file is recommended for accurate chapter locations; when omitted, the tool falls back to default uncalibrated parameters (`128` bytes/location, bias `0`) and prints a warning. Books with no TOC headings can still complete a normal run without calibration (all clippings are placed under `(Before first heading)`).
+`--calibrate` is **not required** for DRM-free `.azw3`/`.mobi` books with an embedded NCX index — exact Kindle locations are read directly from the binary headers without Calibre or calibration (if `--calibrate` is passed anyway, it is ignored).
+
+For `.epub` books, `--calibrate` is **optional** for modes 2 and 3. Providing a calibration file is recommended for accurate chapter locations; when omitted, the tool falls back to default uncalibrated parameters (`128` bytes/location, bias `0`) and prints a warning. Books with no TOC headings can still complete a normal run without calibration (all clippings are placed under `(Before first heading)`).
 
 ---
 
 ## Typical First-Time Workflow
 
+**For `.azw3` / `.mobi` (DRM-free, with embedded NCX):**
+```
+1. Run normal mode directly (no calibration or Calibre needed)  →  produce the final output file
+```
+
+**For `.epub`:**
 ```
 1. (Optional) Run --print-calibration-template  →  get calib.txt with all TOC headings
 2. (Optional) Open calib.txt, fill in Kindle locations for 2+ headings you can verify
@@ -64,13 +72,13 @@ java -jar kindle-parser.jar \
 ```
 Also writes `./debug-runs/run-<timestamp>/01_epub_metadata.json`, `02_toc_entries.json`, and `03_calibration_template_preview.txt`.
 
-### With AZW3/MOBI input (Calibre required)
+### With AZW3/MOBI input
 ```bash
 java -jar kindle-parser.jar \
   --book "80000 Hours - Benjamin Todd.azw3" \
   --print-calibration-template calib.txt
 ```
-Calibre converts the book to `.epub` in the same directory before TOC parsing. If a sibling `.epub` already exists, conversion is skipped.
+Outputs the headings from the embedded NCX index (without invoking Calibre) and prints a note that calibration is not required for `.azw3`/`.mobi` files. If the file has no embedded NCX index, falls back to Calibre `ebook-convert` → `.epub`.
 
 ---
 
@@ -227,8 +235,8 @@ java -jar kindle-parser.jar \
 
 | Flag | Required | Mode(s) | Description |
 |------|----------|---------|-------------|
-| `--book <path>` | **Always** | All | Path to `.epub`, `.azw3`, or `.mobi`. AZW3/MOBI are auto-converted to EPUB via Calibre's `ebook-convert`. If a sibling `.epub` already exists, conversion is skipped. |
-| `--calibrate <path>` | No | 2, 3 | Optional path to a filled-in calibration file. When provided, must exist and contain at least 2 valid heading–location pairs. When omitted, defaults to 128 bytes/location with bias 0. |
+| `--book <path>` | **Always** | All | Path to `.epub`, `.azw3`, or `.mobi`. DRM-free `.azw3`/`.mobi` files with an embedded NCX index are parsed directly for exact Kindle locations without Calibre; files missing NCX fall back to Calibre `ebook-convert`. |
+| `--calibrate <path>` | No | 2, 3 | Optional path to a filled-in calibration file for `.epub` books (ignored for `.azw3`/`.mobi` files with embedded NCX). When provided for `.epub`, must exist and contain at least 2 valid heading–location pairs; when omitted, defaults to 128 bytes/location with bias 0. |
 | `--clippings <path>` | **Yes** (mode 3 only) | 3 | Path to `My Clippings.txt` (or any Kindle clippings file). Passed to Fyodor for parsing. |
 | `--template <path>` | **Yes** (mode 3 only) | 3 | Path to a FreeMarker `.ftl` template for the clippings output. |
 | `--print-calibration-template <path>` | — | 1 | **Activates mode 1.** Path where the calibration template is written. Skips `--calibrate`, `--clippings`, and `--template`. |
@@ -353,7 +361,8 @@ When `--debug` is set, a timestamped directory `./debug-runs/run-<timestamp>/` i
 
 | File | Written by | Contents |
 |------|-----------|----------|
-| `01_epub_metadata.json` | LoadEpubStep | Title, author, and basic EPUB info |
+| `01_epub_metadata.json` | LoadEpubStep *(EPUB / fallback)* | Title, author, and basic EPUB info |
+| `01_mobi_metadata.json` | LoadMobiStep *(direct AZW3/MOBI)* | Title, author, format version, dual-format flag |
 | `02_toc_entries.json` | ParseTocStep | All raw TOC entries (title, file, anchor, level) |
 | `03_calibration_template_preview.txt` | PrintCalibrationTemplateStep *(mode 1 only)* | Preview of the calibration template |
 | `03_resolved_headings.json` | ResolveHeadingsStep | TOC entries with computed locations and byte offsets |

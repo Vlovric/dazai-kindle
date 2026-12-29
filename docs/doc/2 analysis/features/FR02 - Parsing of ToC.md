@@ -1,9 +1,7 @@
 # 1. Overview & Context
 The system should be able to parse ToC from the following ebook formats:
-- epub
-- azw3
-- mobi
-The ToC heading locations can optionally be calibrated using a user calibration file (falling back to default uncalibrated parameters when omitted).
+- epub (with optional user calibration file; falls back to default uncalibrated parameters when omitted)
+- azw3 / mobi (parsed directly from binary PDB/MOBI/KF8 NCX INDX records for exact Kindle locations `floor(pos / 150) + 1` without Calibre or calibration; falls back to Calibre → EPUB only when `ncx_idx == 0xFFFFFFFF`)
 The user should be able to output only the ToC itself using a optional template.
 - - -
 # 2. Features
@@ -13,7 +11,7 @@ The user should be able to output only the ToC itself using a optional template.
 | ID            | FR02_01                                                                                                                                                                                                                                          |
 | ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | Requirement   | Conversion of ebook formats                                                                                                                                                                                                                      |
-| Explanation   | The user can provide a .mobi/.azw3/.epub file to extract the ToC from. If the format is .mobi or .azw3 it needs to first be converted to .epub for the system to parse it. The conversion should be done with Calibre's `ebook-convert` CLI tool |
+| Explanation   | The user can provide a .mobi/.azw3/.epub file to extract the ToC from. DRM-free .azw3 and .mobi files with an embedded NCX index are parsed directly in binary without Calibre or calibration; if a legacy .mobi/.azw3 lacks an embedded NCX index (`ncx_idx == 0xFFFFFFFF`), the pipeline falls back to converting it to .epub via Calibre's `ebook-convert` CLI tool. |
 | Priority      |                                                                                                                                                                                                                                                  |
 | FR dependency |                                                                                                                                                                                                                                                  |
 ### 2.1. Happy paths

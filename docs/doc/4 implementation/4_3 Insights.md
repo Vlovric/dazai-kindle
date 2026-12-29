@@ -54,3 +54,10 @@
 ## 10. Anchor detection in raw HTML is naive
 
 - **Method:** Regex `\b(?:id|name|xml:id)\s*=\s*(["']?)anchor\1`. This works for well‑formed EPUBs but may fail if the attribute is split across lines or uses unusual quoting. No fallback to DOM parsing (because we need byte offsets). Future improvements could use a streaming parser to locate the exact byte position of the element start.
+
+## 13. Direct AZW3/MOBI NCX parsing (Issue 31)
+
+- **Exact location formula:** Unlike EPUB byte offsets (which drift and benefit from calibration), MOBI/KF8 NCX INDX entries store the exact uncompressed markup byte offset (`tag 1 = pos`), where Kindle locations are `floor(pos / 150) + 1` with 0 error on sideloaded DRM-free `.azw3`/`.mobi` files.
+- **Breadth-first INDX order:** Real KindleGen/Calibre NCX INDX records store all `depth=0` entries before `depth=1` entries. `NcxIndexParser` sorts entries by `(pos, depth, originalIndex)` so both display order and `Grouper`'s ascending-location binary search hold.
+- **Dual-format MOBI7+KF8:** EXTH tag `121` identifies the KF8 boundary record (either the `"BOUNDARY"` marker or the KF8 header record right after it), and KF8's `ncx_idx` is relative to the KF8 header record.
+- **Missing NCX fallback:** When `ncx_idx == 0xFFFFFFFF`, `LoadMobiStep` delegates cleanly to `EpubLoadingStrategy` (Calibre → EPUB) since legacy MOBI files without an NCX index can still have inline HTML TOCs/headings recoverable by Calibre. DRM-encrypted files (`encryptionType != 0`) fail immediately with `DrmEncryptedException`.

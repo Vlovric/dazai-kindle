@@ -58,15 +58,15 @@ class PipelineIntegrationTest {
         }
     }
 
-    /** FR01_01-HP_01, FR03_01-HP_01, FR03_01-HP_02: full pipeline produces stable golden output. */
+    /** FR01_01-HP_01, FR03_01-HP_01, FR03_01-HP_02: full EPUB + calibration pipeline produces stable golden output. */
     @Test
     void fullPipeline_rendersGoldenOutput() throws Exception {
-        assumeTrue(Files.exists(resourcePath("testing/book.azw3")),
-                "Testing fixture book.azw3 not present — skipping");
+        assumeTrue(Files.exists(resourcePath("testing/book.epub")),
+                "Testing fixture book.epub not present — skipping");
 
         Path outputFile = tempDir.resolve("output.md");
         AppArgs args = new AppArgs(
-                resourcePath("testing/book.azw3"),
+                resourcePath("testing/book.epub"),
                 resourcePath("testing/clippings.jsonl"), // placeholder; Fyodor is mocked
                 BOOK_TITLE,
                 resourcePath("testing/template.ftl"),
@@ -99,14 +99,14 @@ class PipelineIntegrationTest {
         }
     }
 
-    /** FR02_02-HP_01: calibration fit resolves all calibration titles within ±10 locations. */
+    /** FR02_02-HP_01: EPUB calibration fit resolves all calibration titles within ±10 locations. */
     @Test
     void calibrationAccuracy_withinTenLocs() throws Exception {
-        assumeTrue(Files.exists(resourcePath("testing/book.azw3")),
-                "Testing fixture book.azw3 not present — skipping");
+        assumeTrue(Files.exists(resourcePath("testing/book.epub")),
+                "Testing fixture book.epub not present — skipping");
 
         AppArgs args = new AppArgs(
-                resourcePath("testing/book.azw3"),
+                resourcePath("testing/book.epub"),
                 null, "", null, null, false, null, false,
                 resourcePath("testing/calibration.txt"),
                 null, false
@@ -152,12 +152,12 @@ class PipelineIntegrationTest {
     /** FR02_03-HP_01, FR03_02-HP_02: --headings-only with no template uses bundled default and writes markdown. */
     @Test
     void headingsOnly_defaultTemplate_writesMarkdown() throws Exception {
-        assumeTrue(Files.exists(resourcePath("testing/book.azw3")),
-                "Testing fixture book.azw3 not present — skipping");
+        assumeTrue(Files.exists(resourcePath("testing/book.epub")),
+                "Testing fixture book.epub not present — skipping");
 
         Path outputFile = tempDir.resolve("headings.md");
         AppArgs args = new AppArgs(
-                resourcePath("testing/book.azw3"),
+                resourcePath("testing/book.epub"),
                 null, "", null, outputFile,
                 true, null, false,
                 resourcePath("testing/calibration.txt"),
@@ -176,15 +176,15 @@ class PipelineIntegrationTest {
     /** FR02_03-HP_02, FR03_02-HP_01: --headings-only with custom template renders the book title. */
     @Test
     void headingsOnly_customTemplate_rendersTitle() throws Exception {
-        assumeTrue(Files.exists(resourcePath("testing/book.azw3")),
-                "Testing fixture book.azw3 not present — skipping");
+        assumeTrue(Files.exists(resourcePath("testing/book.epub")),
+                "Testing fixture book.epub not present — skipping");
 
         Path templateFile = tempDir.resolve("headings.ftl");
         Files.writeString(templateFile, "TITLE:${title}");
 
         Path outputFile = tempDir.resolve("headings.txt");
         AppArgs args = new AppArgs(
-                resourcePath("testing/book.azw3"),
+                resourcePath("testing/book.epub"),
                 null, "", null, outputFile,
                 true, templateFile, false,
                 resourcePath("testing/calibration.txt"),
@@ -202,12 +202,12 @@ class PipelineIntegrationTest {
     /** FR04_01-HP_01: --print-calibration-template writes a file containing all TOC entry titles. */
     @Test
     void printCalibrationTemplate_containsAllTocEntries() throws Exception {
-        assumeTrue(Files.exists(resourcePath("testing/book.azw3")),
-                "Testing fixture book.azw3 not present — skipping");
+        assumeTrue(Files.exists(resourcePath("testing/book.epub")),
+                "Testing fixture book.epub not present — skipping");
 
         Path outputFile = tempDir.resolve("calib.txt");
         AppArgs args = new AppArgs(
-                resourcePath("testing/book.azw3"),
+                resourcePath("testing/book.epub"),
                 null, "", null, null, false, null, false,
                 null,
                 outputFile, false
@@ -234,15 +234,15 @@ class PipelineIntegrationTest {
         ctx.close();
     }
 
-    /** FR05_01-HP_01: --debug writes all expected numbered artifact files. */
+    /** FR05_01-HP_01: --debug writes all expected numbered artifact files for EPUB runs. */
     @Test
     void debugMode_writesExpectedArtifacts() throws Exception {
-        assumeTrue(Files.exists(resourcePath("testing/book.azw3")),
-                "Testing fixture book.azw3 not present — skipping");
+        assumeTrue(Files.exists(resourcePath("testing/book.epub")),
+                "Testing fixture book.epub not present — skipping");
 
         Path outputFile = tempDir.resolve("output.md");
         AppArgs args = new AppArgs(
-                resourcePath("testing/book.azw3"),
+                resourcePath("testing/book.epub"),
                 resourcePath("testing/clippings.jsonl"),
                 BOOK_TITLE,
                 resourcePath("testing/template.ftl"),
@@ -437,15 +437,15 @@ class PipelineIntegrationTest {
         }
     }
 
-    /** Optional calibration: full run succeeds without a calibration file using default parameters. */
+    /** Optional calibration: full EPUB run succeeds without a calibration file using default parameters. */
     @Test
     void fullPipeline_withoutCalibration_rendersOutput() throws Exception {
-        assumeTrue(Files.exists(resourcePath("testing/book.azw3")),
-                "Testing fixture book.azw3 not present — skipping");
+        assumeTrue(Files.exists(resourcePath("testing/book.epub")),
+                "Testing fixture book.epub not present — skipping");
 
         Path outputFile = tempDir.resolve("output-uncalibrated.md");
         AppArgs args = new AppArgs(
-                resourcePath("testing/book.azw3"),
+                resourcePath("testing/book.epub"),
                 resourcePath("testing/clippings.jsonl"),
                 BOOK_TITLE,
                 resourcePath("testing/template.ftl"),
@@ -470,15 +470,15 @@ class PipelineIntegrationTest {
         assertTrue(actual.contains(BOOK_TITLE), "Output missing book title");
     }
 
-    /** Optional calibration: headings-only run succeeds without a calibration file using default parameters. */
+    /** Optional calibration: headings-only EPUB run succeeds without a calibration file using default parameters. */
     @Test
     void headingsOnly_withoutCalibration_writesMarkdown() throws Exception {
-        assumeTrue(Files.exists(resourcePath("testing/book.azw3")),
-                "Testing fixture book.azw3 not present — skipping");
+        assumeTrue(Files.exists(resourcePath("testing/book.epub")),
+                "Testing fixture book.epub not present — skipping");
 
         Path outputFile = tempDir.resolve("headings-uncalibrated.md");
         AppArgs args = new AppArgs(
-                resourcePath("testing/book.azw3"),
+                resourcePath("testing/book.epub"),
                 null, "", null, outputFile,
                 true, null, false,
                 null,
@@ -491,6 +491,146 @@ class PipelineIntegrationTest {
         String content = Files.readString(outputFile);
         assertFalse(content.isBlank(), "Headings output is empty");
         assertTrue(content.contains("*(Location:"), "Output does not look like markdown headings");
+    }
+
+    /** Direct AZW3 NCX parsing: full run succeeds without --calibrate and without invoking Calibre. */
+    @Test
+    void azw3DirectNcx_fullPipelineWithoutCalibration_skipsCalibreAndUsesExactLocations() throws Exception {
+        Path azw3Src = resourcePath("testing/book.azw3");
+        assumeTrue(Files.exists(azw3Src), "Testing fixture book.azw3 not present — skipping");
+
+        // Copy into isolated tempDir so no sibling .epub exists and any Calibre invocation would create one.
+        Path isolatedBook = tempDir.resolve("isolated-book.azw3");
+        Files.copy(azw3Src, isolatedBook);
+
+        Path outputFile = tempDir.resolve("azw3-output.md");
+        AppArgs args = new AppArgs(
+                isolatedBook,
+                resourcePath("testing/clippings.jsonl"),
+                BOOK_TITLE,
+                resourcePath("testing/template.ftl"),
+                outputFile,
+                false, null, false,
+                null,
+                null, false
+        );
+
+        List<Clipping> clippings = loadClippingsFromJsonl("testing/clippings.jsonl");
+        FyodorParseResult fakeResult = new FyodorParseResult(
+                clippings, null, null, BOOK_TITLE, null, null);
+
+        try (var mocked = mockConstruction(FyodorClippingsParser.class,
+                (mock, ctx) -> when(mock.parse(any(), any(), any())).thenReturn(fakeResult))) {
+            new Pipeline(args).run();
+        }
+
+        assertFalse(Files.exists(tempDir.resolve("isolated-book.epub")),
+                "Calibre conversion should NOT run for .azw3 files with embedded NCX");
+        assertTrue(Files.exists(outputFile), "Output file was not created");
+        String actual = Files.readString(outputFile);
+        assertTrue(actual.contains("== Chapter 4 Want to do good? Here's how to choose an area to focus on [927] =="),
+                "Expected exact NCX location 927 for Chapter 4");
+    }
+
+    /** Direct AZW3 NCX parsing: headings-only run succeeds without --calibrate and writes exact ground-truth locations. */
+    @Test
+    void azw3DirectNcx_headingsOnlyWithoutCalibration_writesExactGroundTruthLocations() throws Exception {
+        Path azw3Src = resourcePath("testing/book.azw3");
+        assumeTrue(Files.exists(azw3Src), "Testing fixture book.azw3 not present — skipping");
+
+        Path isolatedBook = tempDir.resolve("headings-book.azw3");
+        Files.copy(azw3Src, isolatedBook);
+
+        Path outputFile = tempDir.resolve("azw3-headings.md");
+        AppArgs args = new AppArgs(
+                isolatedBook,
+                null, "", null, outputFile,
+                true, null, false,
+                null,
+                null, false
+        );
+
+        new Pipeline(args).run();
+
+        assertFalse(Files.exists(tempDir.resolve("headings-book.epub")),
+                "Calibre conversion should NOT run for .azw3 files with embedded NCX");
+        String content = Files.readString(outputFile);
+        assertTrue(content.contains("Chapter 1 What makes for a dream job?  *(Location: 356)*"));
+        assertTrue(content.contains("Chapter 6 Which jobs help people the most?  *(Location: 1,404)*")
+                || content.contains("Chapter 6 Which jobs help people the most?  *(Location: 1404)*"));
+    }
+
+    /** Direct AZW3 NCX parsing: --debug writes 01_mobi_metadata.json and all downstream artifacts. */
+    @Test
+    void azw3DirectNcx_debugMode_writesExpectedArtifacts() throws Exception {
+        Path azw3Src = resourcePath("testing/book.azw3");
+        assumeTrue(Files.exists(azw3Src), "Testing fixture book.azw3 not present — skipping");
+
+        Path isolatedBook = tempDir.resolve("debug-book.azw3");
+        Files.copy(azw3Src, isolatedBook);
+
+        Path outputFile = tempDir.resolve("azw3-debug-output.md");
+        AppArgs args = new AppArgs(
+                isolatedBook,
+                resourcePath("testing/clippings.jsonl"),
+                BOOK_TITLE,
+                resourcePath("testing/template.ftl"),
+                outputFile,
+                false, null, true,
+                null,
+                null, false
+        );
+
+        List<Clipping> clippings = loadClippingsFromJsonl("testing/clippings.jsonl");
+        FyodorParseResult fakeResult = new FyodorParseResult(
+                clippings, null, null, BOOK_TITLE, "fyodor output", List.of());
+
+        try (var mocked = mockConstruction(FyodorClippingsParser.class,
+                (mock, ctx) -> when(mock.parse(any(), any(), any())).thenReturn(fakeResult))) {
+            new Pipeline(args).run();
+        }
+
+        try (Stream<Path> runDirs = Files.list(Path.of("debug-runs"))) {
+            Path runDir = runDirs.findFirst().orElseThrow();
+            for (String name : List.of(
+                    "01_mobi_metadata.json",
+                    "02_toc_entries.json",
+                    "03_resolved_headings.json",
+                    "04_fyodor_stdout.txt",
+                    "04_selected_book.json",
+                    "05_clippings_stats.json",
+                    "06_grouping_summary.json"
+            )) {
+                assertTrue(Files.exists(runDir.resolve(name)), "Expected debug artifact missing: " + name);
+            }
+        }
+    }
+
+    /** Direct AZW3 NCX parsing: --print-calibration-template still outputs all headings without invoking Calibre. */
+    @Test
+    void azw3DirectNcx_printCalibrationTemplate_writesHeadingsWithoutCalibre() throws Exception {
+        Path azw3Src = resourcePath("testing/book.azw3");
+        assumeTrue(Files.exists(azw3Src), "Testing fixture book.azw3 not present — skipping");
+
+        Path isolatedBook = tempDir.resolve("calib-book.azw3");
+        Files.copy(azw3Src, isolatedBook);
+        Path calibFile = tempDir.resolve("azw3-calib.txt");
+
+        AppArgs args = new AppArgs(
+                isolatedBook,
+                null, "", null, null,
+                false, null, false,
+                null,
+                calibFile, false
+        );
+
+        new Pipeline(args).run();
+
+        assertFalse(Files.exists(tempDir.resolve("calib-book.epub")),
+                "Calibre conversion should NOT run for .azw3 files with embedded NCX");
+        assertTrue(Files.exists(calibFile));
+        String content = Files.readString(calibFile);
+        assertTrue(content.contains("Chapter 1 What makes for a dream job? - "));
     }
 
     /** Book with no TOC headings and no calibration completes a full run, placing clippings under "(Before first heading)". */

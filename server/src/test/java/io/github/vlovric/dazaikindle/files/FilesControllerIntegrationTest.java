@@ -23,6 +23,7 @@ class FilesControllerIntegrationTest extends IntegrationTestSupport {
             .andExpect(MockMvcResultMatchers.status().isCreated())
             .andExpect(MockMvcResultMatchers.jsonPath("$.name").value("mybook.epub"))
             .andExpect(MockMvcResultMatchers.jsonPath("$.draftId").isNotEmpty())
+            .andExpect(MockMvcResultMatchers.jsonPath("$.format").value(".epub"))
             .andReturn().getResponse().getContentAsString();
 
         String draftId = objectMapper.readTree(response).get("draftId").asText();
@@ -145,7 +146,8 @@ class FilesControllerIntegrationTest extends IntegrationTestSupport {
             .andExpect(MockMvcResultMatchers.status().isOk())
             .andExpect(MockMvcResultMatchers.jsonPath("$.files.length()").value(1))
             .andExpect(MockMvcResultMatchers.jsonPath("$.files[0].name").value("Has Book"))
-            .andExpect(MockMvcResultMatchers.jsonPath("$.files[0].draftId").isEmpty());
+            .andExpect(MockMvcResultMatchers.jsonPath("$.files[0].draftId").isEmpty())
+            .andExpect(MockMvcResultMatchers.jsonPath("$.files[0].format").value(".epub"));
     }
 
     /** FR06_02-HP_01: search filters GET /files results by run name. */

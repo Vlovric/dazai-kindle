@@ -105,7 +105,7 @@ class ExecuteControllerIntegrationTest extends IntegrationTestSupport {
         assertErrorMessage(postJson("/api/execute/generate", request), 404, null);
     }
 
-    // --- Expensive tests: real Calibre + fixture book required ---
+    // --- Fixture tests: direct AZW3 binary NCX parsing (no Calibre required) ---
 
     /** FR08_01-HP_01: generates a downloadable calibration file and leaves nothing behind. */
     @Test
@@ -319,7 +319,6 @@ class ExecuteControllerIntegrationTest extends IntegrationTestSupport {
     }
 
     private void assumeFixturesAvailable() {
-        Assumptions.assumeTrue(isCalibreAvailable(), "Calibre not installed - skipping");
         Assumptions.assumeTrue(Files.exists(resourcePath("testing/book.azw3")),
             "Testing fixture book.azw3 not present - skipping");
     }

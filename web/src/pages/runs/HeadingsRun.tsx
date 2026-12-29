@@ -10,13 +10,22 @@ export function HeadingsRun() {
 
     const [draftId, setDraftId] = useState<string | null>(null)
     const [bookRef, setBookRef] = useState<string | null>(null)
+    const [bookFormat, setBookFormat] = useState<string | null>(null)
     const [calibrationRef, setCalibrationRef] = useState<string | null>(null)
     const [headingsTemplateRef, setHeadingsTemplateRef] = useState<string | null>(null)
     const [debugMode, setDebugMode] = useState(false)
     const [submitting, setSubmitting] = useState(false)
     const [error, setError] = useState<string | null>(null)
 
+    const isKindleBinary = bookFormat === ".azw3" || bookFormat === ".mobi"
     const canExtract = Boolean(bookRef && headingsTemplateRef) && !submitting
+
+    function handleBookFormatChange(format: string | null) {
+        setBookFormat(format)
+        if (format === ".azw3" || format === ".mobi") {
+            setCalibrationRef(null)
+        }
+    }
 
     async function handleExtract() {
         if (!bookRef || !headingsTemplateRef) {
@@ -27,7 +36,7 @@ export function HeadingsRun() {
         try {
             await executeHeadings({
                 bookRef,
-                calibrationRef: calibrationRef ?? undefined,
+                calibrationRef: isKindleBinary ? undefined : (calibrationRef ?? undefined),
                 headingsTemplateRef,
                 debugMode,
             })
@@ -44,11 +53,25 @@ export function HeadingsRun() {
             <h2 className="font-headline text-headline-md text-primary mb-xl">Configure New Headings Only Run</h2>
 
             <RunStep step={1} label="Select Book">
-                <ArtifactField type="book" draftId={draftId} onDraftIdResolved={setDraftId} onRefChange={setBookRef} />
+                <ArtifactField
+                    type="book"
+                    draftId={draftId}
+                    onDraftIdResolved={setDraftId}
+                    onRefChange={setBookRef}
+                    onFormatChange={handleBookFormatChange}
+                />
             </RunStep>
 
             <RunStep step={2} label="Select Calibration File (Optional)">
-                <ArtifactField type="calibration" draftId={draftId} onDraftIdResolved={setDraftId} onRefChange={setCalibrationRef} optional />
+                {isKindleBinary ? (
+                    <div className="bg-surface border border-outline-variant rounded-lg px-md py-sm">
+                        <p className="font-body text-body-md text-secondary">
+                            Calibration is not required for AZW3/MOBI files — exact Kindle locations are read directly from the book.
+                        </p>
+                    </div>
+                ) : (
+                    <ArtifactField type="calibration" draftId={draftId} onDraftIdResolved={setDraftId} onRefChange={setCalibrationRef} optional />
+                )}
             </RunStep>
 
             <RunStep step={3} label="Select Headings Output Template">

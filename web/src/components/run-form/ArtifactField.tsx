@@ -28,11 +28,12 @@ type Mode = "upload" | "library"
  * a freshly uploaded draft or a reused artifact from a completed run
  * (picked via the LibraryPickerModal popup).
  */
-export function ArtifactField({ type, draftId, onDraftIdResolved, onRefChange, optional = false }: {
+export function ArtifactField({ type, draftId, onDraftIdResolved, onRefChange, onFormatChange, optional = false }: {
     type: ArtifactType
     draftId: string | null
     onDraftIdResolved: (draftId: string) => void
     onRefChange: (ref: string | null) => void
+    onFormatChange?: (format: string | null) => void
     optional?: boolean
 }) {
     const [mode, setMode] = useState<Mode>("upload")
@@ -49,6 +50,7 @@ export function ArtifactField({ type, draftId, onDraftIdResolved, onRefChange, o
         } else {
             setSelectedName(null)
             onRefChange(null)
+            onFormatChange?.(null)
         }
     }
 
@@ -64,6 +66,7 @@ export function ArtifactField({ type, draftId, onDraftIdResolved, onRefChange, o
             // Templates aren't draft-scoped - their upload response has no
             // draftId, so the ref is just the template's own filename.
             onRefChange(response.draftId ?? response.name)
+            onFormatChange?.(response.format ?? null)
         } catch (e) {
             setError(e instanceof Error ? e.message : "Upload failed")
         } finally {
@@ -71,9 +74,10 @@ export function ArtifactField({ type, draftId, onDraftIdResolved, onRefChange, o
         }
     }
 
-    function handleConfirmSelection(name: string) {
+    function handleConfirmSelection(name: string, format: string | null) {
         setSelectedName(name)
         onRefChange(name)
+        onFormatChange?.(format)
         setModalOpen(false)
     }
 
@@ -81,6 +85,7 @@ export function ArtifactField({ type, draftId, onDraftIdResolved, onRefChange, o
         setSelectedName(null)
         setError(null)
         onRefChange(null)
+        onFormatChange?.(null)
     }
 
     return (

@@ -1,7 +1,5 @@
 # 1. Tasks
 # Working on
-- [[30 - Optional epub calibration]]
-- [[31 - AZW3 MOBI NCX exact header loc parsing]]
 
 # 1.1. High prio
 - [[32 - Reduce friction, UI rework]]
