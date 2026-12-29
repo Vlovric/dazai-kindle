@@ -1,15 +1,22 @@
 package io.github.vlovric.dazaikindle.files;
 
+import java.io.ByteArrayOutputStream;
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.Map;
+import java.util.zip.ZipEntry;
+import java.util.zip.ZipOutputStream;
 
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders;
 import org.springframework.test.web.servlet.result.MockMvcResultMatchers;
 
+import io.github.vlovric.dazaikindle.files.dto.ApplyCalibrationRequest;
+import io.github.vlovric.dazaikindle.files.dto.DownloadCalibrationRequest;
 import io.github.vlovric.dazaikindle.support.IntegrationTestSupport;
 
 class FilesControllerIntegrationTest extends IntegrationTestSupport {
@@ -179,5 +186,243 @@ class FilesControllerIntegrationTest extends IntegrationTestSupport {
     @Test
     void listFiles_missingTypeParam_returns500() throws Exception {
         assertErrorMessage(mockMvc.perform(MockMvcRequestBuilders.get("/api/files")), 500, null);
+    }
+
+    @Test
+    void getBookHeadings_validEpubDraft_returnsParsedTocAndKeepsDraft() throws Exception {
+        byte[] epubBytes = minimalEpubBytes();
+        String uploadResp = mockMvc.perform(multipart("/api/files/book", epubBytes, "sample.epub", "file"))
+            .andExpect(MockMvcResultMatchers.status().isCreated())
+            .andReturn().getResponse().getContentAsString();
+        String draftId = objectMapper.readTree(uploadResp).get("draftId").asText();
+
+        mockMvc.perform(MockMvcRequestBuilders.get("/api/files/book/headings").param("bookRef", draftId))
+            .andExpect(MockMvcResultMatchers.status().isOk())
+            .andExpect(MockMvcResultMatchers.jsonPath("$.bookTitle").value("Sample EPUB"))
+            .andExpect(MockMvcResultMatchers.jsonPath("$.headings.length()").value(3))
+            .andExpect(MockMvcResultMatchers.jsonPath("$.headings[0].title").value("Chapter 1"))
+            .andExpect(MockMvcResultMatchers.jsonPath("$.headings[0].level").value(1))
+            .andExpect(MockMvcResultMatchers.jsonPath("$.headings[1].title").value("Chapter 2"))
+            .andExpect(MockMvcResultMatchers.jsonPath("$.headings[2].title").value("Chapter 3"));
+
+        Assertions.assertTrue(Files.isDirectory(storageConfig.getLibraryPath().resolve(draftId)),
+            "Fetching TOC headings must not delete the active draft folder");
+    }
+
+    @Test
+    void getBookHeadings_unknownBookRef_returns404() throws Exception {
+        assertErrorMessage(
+            mockMvc.perform(MockMvcRequestBuilders.get("/api/files/book/headings").param("bookRef", "does-not-exist")),
+            404,
+            null
+        );
+    }
+
+    @Test
+    void getBookHeadings_blankBookRef_returns400() throws Exception {
+        assertErrorMessage(
+            mockMvc.perform(MockMvcRequestBuilders.get("/api/files/book/headings").param("bookRef", "  ")),
+            400,
+            null
+        );
+    }
+
+    @Test
+    void applyCalibration_validEntries_writesCalibrationFileIntoActiveDraft() throws Exception {
+        String uploadResp = mockMvc.perform(multipart("/api/files/book", minimalEpubBytes(), "sample.epub", "file"))
+            .andExpect(MockMvcResultMatchers.status().isCreated())
+            .andReturn().getResponse().getContentAsString();
+        String draftId = objectMapper.readTree(uploadResp).get("draftId").asText();
+
+        ApplyCalibrationRequest req = new ApplyCalibrationRequest(
+            draftId,
+            draftId,
+            Map.of("Chapter 1", 10, "Chapter 3", 90)
+        );
+        mockMvc.perform(MockMvcRequestBuilders.post("/api/files/calibration/apply")
+                .contentType("application/json")
+                .content(objectMapper.writeValueAsString(req)))
+            .andExpect(MockMvcResultMatchers.status().isCreated())
+            .andExpect(MockMvcResultMatchers.jsonPath("$.name").value("calibration.txt"))
+            .andExpect(MockMvcResultMatchers.jsonPath("$.draftId").value(draftId))
+            .andExpect(MockMvcResultMatchers.jsonPath("$.pointsUsed").value(2))
+            .andExpect(MockMvcResultMatchers.jsonPath("$.highRmseWarning").value(false));
+
+        Path calibOnDisk = storageConfig.getLibraryPath().resolve(draftId).resolve("calibration.txt");
+        Assertions.assertTrue(Files.isRegularFile(calibOnDisk), "calibration.txt must be written inside the draft folder");
+        String content = Files.readString(calibOnDisk);
+        Assertions.assertTrue(content.contains("Chapter 1 - 10"));
+        Assertions.assertTrue(content.contains("Chapter 2 - "));
+        Assertions.assertTrue(content.contains("Chapter 3 - 90"));
+    }
+
+    @Test
+    void applyCalibration_highRmse_savesCalibrationAndFlagsWarning() throws Exception {
+        String uploadResp = mockMvc.perform(multipart("/api/files/book", minimalEpubBytes(), "sample.epub", "file"))
+            .andExpect(MockMvcResultMatchers.status().isCreated())
+            .andReturn().getResponse().getContentAsString();
+        String draftId = objectMapper.readTree(uploadResp).get("draftId").asText();
+
+        // Non-linear locations produce a large RMSE > 5.0 while keeping positive slope
+        ApplyCalibrationRequest req = new ApplyCalibrationRequest(
+            draftId,
+            draftId,
+            Map.of("Chapter 1", 10, "Chapter 2", 200, "Chapter 3", 210)
+        );
+        mockMvc.perform(MockMvcRequestBuilders.post("/api/files/calibration/apply")
+                .contentType("application/json")
+                .content(objectMapper.writeValueAsString(req)))
+            .andExpect(MockMvcResultMatchers.status().isCreated())
+            .andExpect(MockMvcResultMatchers.jsonPath("$.pointsUsed").value(3))
+            .andExpect(MockMvcResultMatchers.jsonPath("$.rmseLocations").value(org.hamcrest.Matchers.greaterThan(5.0)))
+            .andExpect(MockMvcResultMatchers.jsonPath("$.highRmseWarning").value(true));
+    }
+
+    @Test
+    void applyCalibration_nonPositiveSlope_returns400() throws Exception {
+        String uploadResp = mockMvc.perform(multipart("/api/files/book", minimalEpubBytes(), "sample.epub", "file"))
+            .andExpect(MockMvcResultMatchers.status().isCreated())
+            .andReturn().getResponse().getContentAsString();
+        String draftId = objectMapper.readTree(uploadResp).get("draftId").asText();
+
+        ApplyCalibrationRequest req = new ApplyCalibrationRequest(
+            draftId,
+            draftId,
+            Map.of("Chapter 1", 100, "Chapter 3", 10)
+        );
+        assertErrorMessage(
+            mockMvc.perform(MockMvcRequestBuilders.post("/api/files/calibration/apply")
+                .contentType("application/json")
+                .content(objectMapper.writeValueAsString(req))),
+            400,
+            "slope"
+        );
+    }
+
+    @Test
+    void applyCalibration_fewerThanTwoPoints_returns400() throws Exception {
+        String uploadResp = mockMvc.perform(multipart("/api/files/book", minimalEpubBytes(), "sample.epub", "file"))
+            .andExpect(MockMvcResultMatchers.status().isCreated())
+            .andReturn().getResponse().getContentAsString();
+        String draftId = objectMapper.readTree(uploadResp).get("draftId").asText();
+
+        ApplyCalibrationRequest req = new ApplyCalibrationRequest(draftId, draftId, Map.of("Chapter 1", 10));
+        assertErrorMessage(
+            mockMvc.perform(MockMvcRequestBuilders.post("/api/files/calibration/apply")
+                .contentType("application/json")
+                .content(objectMapper.writeValueAsString(req))),
+            400,
+            "at least 2"
+        );
+    }
+
+    @Test
+    void downloadCalibration_withAndWithoutEntries_streamsFileAndKeepsDraft() throws Exception {
+        String uploadResp = mockMvc.perform(multipart("/api/files/book", minimalEpubBytes(), "sample.epub", "file"))
+            .andExpect(MockMvcResultMatchers.status().isCreated())
+            .andReturn().getResponse().getContentAsString();
+        String draftId = objectMapper.readTree(uploadResp).get("draftId").asText();
+
+        String filled = mockMvc.perform(MockMvcRequestBuilders.post("/api/files/calibration/download")
+                .contentType("application/json")
+                .content(objectMapper.writeValueAsString(
+                    new DownloadCalibrationRequest(draftId, Map.of("Chapter 1", 15, "Chapter 3", 85)))))
+            .andExpect(MockMvcResultMatchers.status().isOk())
+            .andExpect(MockMvcResultMatchers.header().string(
+                "Content-Disposition", org.hamcrest.Matchers.containsString("calibration.txt")))
+            .andReturn().getResponse().getContentAsString();
+
+        Assertions.assertTrue(filled.contains("Chapter 1 - 15"));
+        Assertions.assertTrue(filled.contains("Chapter 2 - "));
+        Assertions.assertTrue(filled.contains("Chapter 3 - 85"));
+        Assertions.assertTrue(Files.isDirectory(storageConfig.getLibraryPath().resolve(draftId)),
+            "Downloading calibration.txt must not delete the draft folder");
+    }
+
+    @Test
+    void getCalibrationEntries_existingDraftAndCompletedRun_returnsParsedMap() throws Exception {
+        String calibText = "# DazaiKindle calibration template\nChapter 1 - 10\nChapter 2 - 50\n";
+        String uploadResp = mockMvc.perform(
+                multipart("/api/files/calibration", calibText.getBytes(StandardCharsets.UTF_8), "calibration.txt", "file"))
+            .andExpect(MockMvcResultMatchers.status().isCreated())
+            .andReturn().getResponse().getContentAsString();
+        String draftId = objectMapper.readTree(uploadResp).get("draftId").asText();
+
+        mockMvc.perform(MockMvcRequestBuilders.get("/api/files/calibration/entries").param("calibrationRef", draftId))
+            .andExpect(MockMvcResultMatchers.status().isOk())
+            .andExpect(MockMvcResultMatchers.jsonPath("$.entries['Chapter 1']").value(10))
+            .andExpect(MockMvcResultMatchers.jsonPath("$.entries['Chapter 2']").value(50));
+
+        createFinishedRun("Saved Book", "Author", 1, Map.of("calibration.txt", calibText));
+        mockMvc.perform(MockMvcRequestBuilders.get("/api/files/calibration/entries").param("calibrationRef", "Saved Book"))
+            .andExpect(MockMvcResultMatchers.status().isOk())
+            .andExpect(MockMvcResultMatchers.jsonPath("$.entries['Chapter 1']").value(10));
+    }
+
+    @Test
+    void getCalibrationEntries_unknownRef_returns404() throws Exception {
+        assertErrorMessage(
+            mockMvc.perform(MockMvcRequestBuilders.get("/api/files/calibration/entries").param("calibrationRef", "missing")),
+            404,
+            null
+        );
+    }
+
+    private static byte[] minimalEpubBytes() throws IOException {
+        ByteArrayOutputStream baos = new ByteArrayOutputStream();
+        try (ZipOutputStream zos = new ZipOutputStream(baos)) {
+            addZipEntry(zos, "META-INF/container.xml", """
+                <?xml version="1.0"?>
+                <container version="1.0" xmlns="urn:oasis:names:tc:opendocument:xmlns:container">
+                  <rootfiles>
+                    <rootfile full-path="OEBPS/content.opf" media-type="application/oebps-package+xml"/>
+                  </rootfiles>
+                </container>
+                """);
+            addZipEntry(zos, "OEBPS/content.opf", """
+                <?xml version="1.0" encoding="utf-8"?>
+                <package xmlns="http://www.idpf.org/2007/opf" version="3.0">
+                  <metadata xmlns:dc="http://purl.org/dc/elements/1.1/">
+                    <dc:title>Sample EPUB</dc:title>
+                    <dc:creator>Test Author</dc:creator>
+                  </metadata>
+                  <manifest>
+                    <item id="nav" href="nav.xhtml" media-type="application/xhtml+xml" properties="nav"/>
+                    <item id="ch1" href="ch1.xhtml" media-type="application/xhtml+xml"/>
+                    <item id="ch2" href="ch2.xhtml" media-type="application/xhtml+xml"/>
+                    <item id="ch3" href="ch3.xhtml" media-type="application/xhtml+xml"/>
+                  </manifest>
+                  <spine>
+                    <itemref idref="ch1"/>
+                    <itemref idref="ch2"/>
+                    <itemref idref="ch3"/>
+                  </spine>
+                </package>
+                """);
+            addZipEntry(zos, "OEBPS/nav.xhtml", """
+                <?xml version="1.0" encoding="utf-8"?>
+                <html xmlns="http://www.w3.org/1999/xhtml" xmlns:epub="http://www.idpf.org/2007/ops">
+                  <body>
+                    <nav epub:type="toc">
+                      <ol>
+                        <li><a href="ch1.xhtml">Chapter 1</a></li>
+                        <li><a href="ch2.xhtml">Chapter 2</a></li>
+                        <li><a href="ch3.xhtml">Chapter 3</a></li>
+                      </ol>
+                    </nav>
+                  </body>
+                </html>
+                """);
+            addZipEntry(zos, "OEBPS/ch1.xhtml", "<html><body><h1>Chapter 1</h1><p>" + "Hello world. ".repeat(40) + "</p></body></html>");
+            addZipEntry(zos, "OEBPS/ch2.xhtml", "<html><body><h1>Chapter 2</h1><p>" + "Second chapter. ".repeat(40) + "</p></body></html>");
+            addZipEntry(zos, "OEBPS/ch3.xhtml", "<html><body><h1>Chapter 3</h1><p>" + "Third chapter. ".repeat(40) + "</p></body></html>");
+        }
+        return baos.toByteArray();
+    }
+
+    private static void addZipEntry(ZipOutputStream zos, String name, String content) throws IOException {
+        zos.putNextEntry(new ZipEntry(name));
+        zos.write(content.getBytes(StandardCharsets.UTF_8));
+        zos.closeEntry();
     }
 }

@@ -35,6 +35,7 @@ export function ArtifactField({
     onDraftIdResolved,
     onRefChange,
     onFormatChange,
+    onNameChange,
     optional = false,
     compact = false,
     hint,
@@ -46,6 +47,7 @@ export function ArtifactField({
     onDraftIdResolved: (draftId: string) => void
     onRefChange: (ref: string | null) => void
     onFormatChange?: (format: string | null) => void
+    onNameChange?: (name: string | null) => void
     optional?: boolean
     compact?: boolean
     hint?: string
@@ -83,6 +85,7 @@ export function ArtifactField({
             }
             onRefChange(response.draftId ?? response.name)
             onFormatChange?.(response.format ?? null)
+            onNameChange?.(response.name)
         } catch (e) {
             setError(e instanceof Error ? e.message : "Upload failed")
         } finally {
@@ -95,6 +98,7 @@ export function ArtifactField({
         setError(null)
         onRefChange(name)
         onFormatChange?.(format)
+        onNameChange?.(name)
         setModalOpen(false)
     }
 
@@ -103,6 +107,7 @@ export function ArtifactField({
         setError(null)
         onRefChange(null)
         onFormatChange?.(null)
+        onNameChange?.(null)
     }
 
     function handleCompactDrop(e: DragEvent<HTMLDivElement>) {

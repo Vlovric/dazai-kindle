@@ -1,5 +1,13 @@
-import { apiGet, apiPostForm } from "./client"
-import type { ArtifactType, FileListResponse, UploadedFileResponse } from "../dto/files"
+import { apiGet, apiPost, apiPostBlob, apiPostForm } from "./client"
+import type {
+    ApplyCalibrationRequest,
+    ApplyCalibrationResponse,
+    ArtifactType,
+    BookHeadingsResponse,
+    CalibrationEntriesResponse,
+    FileListResponse,
+    UploadedFileResponse,
+} from "../dto/files"
 
 const UPLOAD_PATH: Record<ArtifactType, string> = {
     book: "/files/book",
@@ -38,4 +46,22 @@ export function listFiles(type: ArtifactType, search: string, page: number): Pro
         params.set("search", search)
     }
     return apiGet<FileListResponse>(`/files?${params.toString()}`)
+}
+
+export function getBookHeadings(bookRef: string): Promise<BookHeadingsResponse> {
+    const params = new URLSearchParams({ bookRef })
+    return apiGet<BookHeadingsResponse>(`/files/book/headings?${params.toString()}`)
+}
+
+export function applyCalibration(request: ApplyCalibrationRequest): Promise<ApplyCalibrationResponse> {
+    return apiPost<ApplyCalibrationResponse>("/files/calibration/apply", request)
+}
+
+export function downloadCalibration(bookRef: string, entries: Record<string, number>): Promise<{ blob: Blob, filename: string }> {
+    return apiPostBlob("/files/calibration/download", { bookRef, entries }, "calibration.txt")
+}
+
+export function getCalibrationEntries(calibrationRef: string): Promise<CalibrationEntriesResponse> {
+    const params = new URLSearchParams({ calibrationRef })
+    return apiGet<CalibrationEntriesResponse>(`/files/calibration/entries?${params.toString()}`)
 }

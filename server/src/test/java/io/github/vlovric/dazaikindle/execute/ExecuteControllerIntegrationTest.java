@@ -1,11 +1,17 @@
 package io.github.vlovric.dazaikindle.execute;
 
 import java.io.BufferedReader;
+import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.InputStreamReader;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.List;
+import java.util.Map;
+import java.util.zip.ZipEntry;
+import java.util.zip.ZipOutputStream;
 
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Assumptions;
@@ -18,6 +24,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import io.github.vlovric.dazaikindle.execute.dto.CalibrationRunRequest;
 import io.github.vlovric.dazaikindle.execute.dto.FullRunRequest;
 import io.github.vlovric.dazaikindle.execute.dto.HeadingsRunRequest;
+import io.github.vlovric.dazaikindle.files.dto.ApplyCalibrationRequest;
 import io.github.vlovric.dazaikindle.fyodor.FyodorClippingsParser;
 import io.github.vlovric.dazaikindle.fyodor.FyodorParseResult;
 import io.github.vlovric.dazaikindle.models.Clipping;
@@ -308,6 +315,100 @@ class ExecuteControllerIntegrationTest extends IntegrationTestSupport {
             .andExpect(MockMvcResultMatchers.status().isOk())
             .andExpect(MockMvcResultMatchers.jsonPath("$.artifacts.output").exists())
             .andExpect(MockMvcResultMatchers.jsonPath("$.artifacts.calibration").doesNotExist());
+    }
+
+    /** In-browser calibration applied to an EPUB draft persists calibration.txt on disk after run finalization. */
+    @Test
+    void executeHeadingsRun_inBrowserAppliedCalibration_persistsCalibrationFileOnDisk() throws Exception {
+        byte[] epubBytes = minimalEpubBytes();
+        String uploadResp = mockMvc.perform(multipart("/api/files/book", epubBytes, "sample.epub", "file"))
+            .andExpect(MockMvcResultMatchers.status().isCreated())
+            .andReturn().getResponse().getContentAsString();
+        String draftId = objectMapper.readTree(uploadResp).get("draftId").asText();
+
+        ApplyCalibrationRequest applyReq = new ApplyCalibrationRequest(
+            draftId,
+            draftId,
+            Map.of("Chapter 1", 10, "Chapter 2", 50)
+        );
+        mockMvc.perform(MockMvcRequestBuilders.post("/api/files/calibration/apply")
+                .contentType("application/json")
+                .content(objectMapper.writeValueAsString(applyReq)))
+            .andExpect(MockMvcResultMatchers.status().isCreated());
+
+        storeTemplateDirectly("output-template_h.ftl", Files.readString(resourcePath("testing/output-template_h.ftl")));
+
+        HeadingsRunRequest runReq = new HeadingsRunRequest(draftId, draftId, "output-template_h.ftl", false);
+        mockMvc.perform(MockMvcRequestBuilders.post("/api/execute/headings")
+                .contentType("application/json")
+                .content(objectMapper.writeValueAsString(runReq)))
+            .andExpect(MockMvcResultMatchers.status().isAccepted());
+
+        mockMvc.perform(MockMvcRequestBuilders.get("/api/runs/{name}", "Sample EPUB"))
+            .andExpect(MockMvcResultMatchers.status().isOk())
+            .andExpect(MockMvcResultMatchers.jsonPath("$.artifacts.headingsOutput").exists())
+            .andExpect(MockMvcResultMatchers.jsonPath("$.artifacts.calibration").exists());
+
+        Path finalizedCalib = storageConfig.getLibraryPath().resolve("Sample EPUB").resolve("calibration.txt");
+        Assertions.assertTrue(Files.isRegularFile(finalizedCalib),
+            "calibration.txt must remain on disk in the finalized run directory");
+        String content = Files.readString(finalizedCalib);
+        Assertions.assertTrue(content.contains("Chapter 1 - 10"));
+        Assertions.assertTrue(content.contains("Chapter 2 - 50"));
+    }
+
+    private static byte[] minimalEpubBytes() throws IOException {
+        ByteArrayOutputStream baos = new ByteArrayOutputStream();
+        try (ZipOutputStream zos = new ZipOutputStream(baos)) {
+            addZipEntry(zos, "META-INF/container.xml", """
+                <?xml version="1.0"?>
+                <container version="1.0" xmlns="urn:oasis:names:tc:opendocument:xmlns:container">
+                  <rootfiles>
+                    <rootfile full-path="OEBPS/content.opf" media-type="application/oebps-package+xml"/>
+                  </rootfiles>
+                </container>
+                """);
+            addZipEntry(zos, "OEBPS/content.opf", """
+                <?xml version="1.0" encoding="utf-8"?>
+                <package xmlns="http://www.idpf.org/2007/opf" version="3.0">
+                  <metadata xmlns:dc="http://purl.org/dc/elements/1.1/">
+                    <dc:title>Sample EPUB</dc:title>
+                    <dc:creator>Test Author</dc:creator>
+                  </metadata>
+                  <manifest>
+                    <item id="nav" href="nav.xhtml" media-type="application/xhtml+xml" properties="nav"/>
+                    <item id="ch1" href="ch1.xhtml" media-type="application/xhtml+xml"/>
+                    <item id="ch2" href="ch2.xhtml" media-type="application/xhtml+xml"/>
+                  </manifest>
+                  <spine>
+                    <itemref idref="ch1"/>
+                    <itemref idref="ch2"/>
+                  </spine>
+                </package>
+                """);
+            addZipEntry(zos, "OEBPS/nav.xhtml", """
+                <?xml version="1.0" encoding="utf-8"?>
+                <html xmlns="http://www.w3.org/1999/xhtml" xmlns:epub="http://www.idpf.org/2007/ops">
+                  <body>
+                    <nav epub:type="toc">
+                      <ol>
+                        <li><a href="ch1.xhtml">Chapter 1</a></li>
+                        <li><a href="ch2.xhtml">Chapter 2</a></li>
+                      </ol>
+                    </nav>
+                  </body>
+                </html>
+                """);
+            addZipEntry(zos, "OEBPS/ch1.xhtml", "<html><body><h1>Chapter 1</h1><p>" + "Hello world. ".repeat(40) + "</p></body></html>");
+            addZipEntry(zos, "OEBPS/ch2.xhtml", "<html><body><h1>Chapter 2</h1><p>" + "Second chapter. ".repeat(40) + "</p></body></html>");
+        }
+        return baos.toByteArray();
+    }
+
+    private static void addZipEntry(ZipOutputStream zos, String name, String content) throws IOException {
+        zos.putNextEntry(new ZipEntry(name));
+        zos.write(content.getBytes(StandardCharsets.UTF_8));
+        zos.closeEntry();
     }
 
     // --- helpers ---

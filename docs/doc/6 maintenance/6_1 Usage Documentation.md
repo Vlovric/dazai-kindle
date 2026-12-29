@@ -378,3 +378,32 @@ When `--debug` is set, a timestamped directory `./debug-runs/run-<timestamp>/` i
 | Variable | Default | Description |
 |----------|---------|-------------|
 | `FYODOR_BIN` | `fyodor` | Path to the `fyodor` executable. Set this if `fyodor` is not on your system PATH or you want to use a specific version. |
+
+---
+
+## Web UI Usage
+
+DazaiKindle also provides a Web UI (Spring Boot server + React SPA) covering all three run modes (**Full Run**, **Headings Only**, **Calibrate**) alongside the **Library**, **Templates**, and **Paths** screens.
+
+### Streamlined Run Forms
+
+- **1–2 action standard run:** With an existing clippings file and saved template, running a `.azw3`/`.mobi` Full Run takes at most 2 actions (drop/select the book → click **Extract**) with no scrolling required.
+- **Smart template defaults:** Output and headings templates are selected inline via clickable chips (or a dropdown when more than 5 templates are saved) with an inline **`+ Upload`** button (and drag-and-drop support for `.ftl` files). The last-used template is remembered automatically per run type, and a single saved template is auto-selected.
+- **Inline clippings freshness:** The Clippings step displays the stored filename and relative upload age (e.g. `clippings.txt · uploaded 2 days ago`, with the exact timestamp on hover) alongside a 1-click **Replace** button.
+- **Multi-file drag & drop (Full Run):** Drop a book (`.epub`, `.azw3`, `.mobi`) and `My Clippings.txt` together anywhere on the Full Run screen to automatically assign and upload each file by extension. Dropping an output `.ftl` template or a second `.txt` calibration file in the same batch is also assigned automatically.
+- **Collapsible Advanced options:** *Title override*, *Debug Mode*, and *Overwrite Fyodor template* are grouped inside a collapsible **Advanced options** panel (collapsed by default; shows an active count badge such as `2 active` when collapsed with options enabled).
+
+### In-Browser EPUB Calibration
+
+For `.azw3`/`.mobi` books with an embedded NCX index, Step 2 automatically skips calibration because exact Kindle locations are read directly from the book.
+
+For `.epub` books, you can calibrate entirely in the browser without downloading, editing externally, and re-uploading a `.txt` file:
+
+1. **Inline from Full Run or Headings Only:** After selecting an `.epub`, click **Calibrate now** in Step 2 to open the slide-over calibration drawer.
+2. **Or standalone on `/new-run/calibration`:** Select an `.epub` to open the same editor directly on the page, then click **Apply & Full Run** or **Apply & Headings Only** to carry both the book and applied calibration straight into the run screen.
+3. **Enter locations:** Use the search box or **Chapters only** filter to find headings, then type Kindle location numbers for **at least 2 headings** (ideally near the start and end of the book).
+4. **Apply & validation:** Clicking **Apply** validates and fits the calibration on the backend and writes `calibration.txt` directly into the active draft run:
+   - **Hard fit errors** (e.g. fewer than 2 matched points or reversed/non-increasing locations) are displayed immediately inside the editor so you can correct them before closing.
+   - **High RMSE (`> 5.0` locations)** still saves the calibration (matching CLI behavior) and displays a warning banner in Step 2 so you can click **Edit** to review or add more points before running **Extract**.
+5. **Persisted on disk:** Once **Extract** finishes, the generated `calibration.txt` is stored permanently on disk inside the completed run's library folder alongside the book and rendered markdown output.
+6. **`.txt` import/export (CLI parity & backup):** Both the editor toolbar and Step 2 retain **Upload `.txt`**, **Download `.txt`** (downloads either a blank template or your currently entered locations), and **Library** selection as secondary options.

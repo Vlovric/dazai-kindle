@@ -83,6 +83,8 @@ flowchart TD
 | `NcxTocParser` | Parses EPUB2 `toc.ncx`: walks `<navMap>` → `<navPoint>` recursively, extracts title, `src` (file + anchor), level. |
 | `XhtmlTocParser` | Parses EPUB3 `nav.xhtml`: finds `<nav epub:type="toc">`, walks `<ol>` → `<li>` → `<a>`, extracts `href` (file + anchor), level. |
 | `CalibrationFitter` | Parses the calibration file (supports `-`, `:`, `—`, `–` delimiters), fuzzy-matches titles to TOC entries, fits OLS linear model (byte offset → Kindle location). |
+| `PrintCalibrationTemplateStep` | Pipeline step that writes a calibration template file; exposes `buildCalibrationTemplate(List<TocEntry>, Map<String, Integer>)` as the shared `.txt` formatter for both CLI and server. |
+| `FitCalibrationStep` | Pipeline step that runs optional OLS calibration fit (falling back to `128.0` bytes/location, bias `0.0`); defines `RMSE_WARNING_THRESHOLD` (`5.0` locations). |
 | `LocationResolver` | **Critical** – maps each TOC entry to a Kindle location using raw byte offsets across spine files. Supports linear calibration `location = floor(byteOffset / bpl + bias) + 1`. |
 | `FyodorClippingsParser` | Installs ERB template to `~/.config/fyodor/template.erb` (errors if different template exists unless `--overwrite-fyodor-template`), launches `fyodor` subprocess, reads newline‑delimited JSON output, selects best file by title scoring, deserialises to `Clipping` records. |
 | `Grouper` | Assigns each clipping to the last heading whose location ≤ clipping’s location (binary search). All heading groups including empty ones are returned. |
@@ -154,4 +156,34 @@ Final location for any byte offset `x`:
 ```
 location = floor(x / bytesPerLocation + bias) + 1
 ```
-The RMSE (in locations) is reported to help users assess fit quality.
+The RMSE (in locations) is reported to help users assess fit quality (warnings are raised above `FitCalibrationStep.RMSE_WARNING_THRESHOLD = 5.0`).
+
+---
+
+## Web UI & Server Architecture
+
+### Module Boundaries
+- **`core`**: Pure domain library (ebook parsing, TOC resolution, OLS calibration fitting, `.txt` calibration template formatting, Fyodor parsing, clipping grouping, FreeMarker rendering). Contains zero HTTP, Spring, or Web UI concepts.
+- **`server` (Spring Boot)**: Owns filesystem storage (`StorageConfig`, `RunRepository`, `TemplateRepository`, `ClippingsRepository`), REST endpoints, draft lifecycle management, and delegates all parsing, validation, fitting, and formatting to `core`.
+- **`web` (React + TypeScript + Tailwind)**: Thin presentation layer. Performs no calibration math, `.txt` parsing, or `.txt` formatting — all validation and file generation happen on the backend.
+
+### Draft & Artifact Persistence
+Uploaded or in-browser-applied run artifacts (`book.*`, `calibration.txt`) are staged inside UUID draft folders under `<library>/<draftId>/` managed by `RunRepository`. When `ExecuteService` finishes a Full Run or Headings Only run, `RunRepository.finalize(draft, title)` merges any non-conflicting artifacts from an existing run for that book and atomically renames the draft to `<library>/<sanitizedTitle>/`. Consequently, calibrations applied in-browser are written as `calibration.txt` into the draft and remain persisted on disk inside the finalized run directory after execution.
+
+### In-Browser EPUB Calibration Endpoints (`FilesController` / `FilesService`)
+
+| Endpoint | Purpose | Core Delegation |
+|----------|---------|-----------------|
+| `GET /api/files/book/headings?bookRef=...` | Returns `{ bookTitle, headings: [{ title, level }] }` for a draft or library book without deleting the draft. | `EpubLoader` + `TocParserResolver` (or `MobiBookParser` for `.azw3`/`.mobi`). |
+| `POST /api/files/calibration/apply` | Accepts `{ bookRef, draftId?, entries }`, validates & fits calibration, writes `calibration.txt` into the active draft folder, and returns `{ name, lastModified, draftId, format, pointsUsed, rmseLocations, highRmseWarning }`. Returns `400` (`InvalidCalibrationException`) on hard fit errors (`< 2` points, non-positive locations, zero variance, non-positive slope). | `CalibrationFitter.fit(...)`, `PrintCalibrationTemplateStep.buildCalibrationTemplate(...)`, `FitCalibrationStep.RMSE_WARNING_THRESHOLD`. |
+| `POST /api/files/calibration/download` | Accepts `{ bookRef, entries? }` and streams `calibration.txt` (blank template when `entries` is empty, or pre-filled) without deleting the draft. | `PrintCalibrationTemplateStep.buildCalibrationTemplate(...)`. |
+| `GET /api/files/calibration/entries?calibrationRef=...` | Parses a stored draft or library `calibration.txt` and returns `{ entries }` so the editor can pre-populate existing points. | `CalibrationFitter.parseCalibrationFile(...)`. |
+
+*(Existing `POST /api/files/calibration` and `POST /api/execute/generate` remain intact for `.txt` upload and CLI parity.)*
+
+### Streamlined Run Forms (`web/src/`)
+- **`TemplateSelector` + `templatePreferences.ts`**: Compact inline chip picker (switches to `<select>` when more than 5 templates exist) paired with an inline `+ Upload` button. Persists last-used selections per kind in `localStorage` (`dazaikindle.lastTemplate.output`, `dazaikindle.lastTemplate.heading`) and auto-selects when only one template exists.
+- **`ClippingsField` + `formatRelativeTime`**: Queries `GET /api/clippings` on mount and renders `{filename} · uploaded {relative age}` (exact timestamp in tooltip) with a 1-click `Replace` action and single-file drop support.
+- **`AdvancedOptions`**: Collapsible container (collapsed by default with an active-count badge when options are enabled) grouping *Title override*, *Debug Mode*, and *Overwrite Fyodor template* so primary steps and the **Extract** button fit above the fold.
+- **Multi-file drag & drop (`FullRun`)**: Page-level drag/drop handler classifies dropped files by extension (`.epub`/`.azw3`/`.mobi` → book, `.txt` → clippings and optional calibration, non-`_h` `.ftl` → output template) and sequences book upload before calibration upload so both share one `draftId`.
+- **`CalibrationEditor`, `CalibrationDrawer`, `CalibrationStepField`**: Pure presentation editor embedded on `/new-run/calibration` (with **Apply & Full Run** / **Apply & Headings Only** router-state handoff) and opened inline via **"Calibrate now"** / **"Edit"** on `FullRun` and `HeadingsRun` when an `.epub` is selected. Surfaces backend fit errors inline on Apply and shows a non-blocking high-RMSE warning banner (`> 5.0` locations) in Step 2 when flagged.

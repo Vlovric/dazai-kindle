@@ -1,7 +1,8 @@
 import { useRef, useState, type DragEvent } from "react"
-import { useNavigate } from "react-router-dom"
+import { useLocation, useNavigate } from "react-router-dom"
 import { RunStep } from "../../components/run-form/RunStep"
 import { ArtifactField, type ExternalArtifactSelection } from "../../components/run-form/ArtifactField"
+import { CalibrationStepField, type CalibrationMeta } from "../../components/run-form/CalibrationStepField"
 import { ClippingsField, type ClippingsStatus } from "../../components/run-form/ClippingsField"
 import { TemplateSelector } from "../../components/run-form/TemplateSelector"
 import { AdvancedOptions } from "../../components/run-form/AdvancedOptions"
@@ -9,7 +10,17 @@ import { ToggleSwitch } from "../../components/run-form/ToggleSwitch"
 import { Toast } from "../../components/Toast"
 import { executeFull } from "../../api/execute"
 import { uploadArtifact, uploadClippings } from "../../api/files"
+import type { ApplyCalibrationResponse } from "../../dto/files"
 import { setLastUsedTemplate } from "../../utils/templatePreferences"
+
+export interface RunPrefillState {
+    draftId?: string | null
+    bookRef?: string | null
+    bookName?: string | null
+    bookFormat?: string | null
+    calibrationRef?: string | null
+    calibrationMeta?: CalibrationMeta | null
+}
 
 const BOOK_EXTENSIONS = new Set([".epub", ".azw3", ".mobi"])
 
@@ -65,13 +76,17 @@ function classifyDroppedFiles(files: File[]): DroppedBatch {
 
 export function FullRun() {
     const navigate = useNavigate()
+    const location = useLocation()
+    const prefill = (location.state as RunPrefillState | null) ?? null
     const dragDepthRef = useRef(0)
-    const dropVersionRef = useRef(0)
+    const dropVersionRef = useRef(prefill?.bookName ? 1 : 0)
 
-    const [draftId, setDraftId] = useState<string | null>(null)
-    const [bookRef, setBookRef] = useState<string | null>(null)
-    const [bookFormat, setBookFormat] = useState<string | null>(null)
-    const [calibrationRef, setCalibrationRef] = useState<string | null>(null)
+    const [draftId, setDraftId] = useState<string | null>(prefill?.draftId ?? null)
+    const [bookRef, setBookRef] = useState<string | null>(prefill?.bookRef ?? null)
+    const [bookName, setBookName] = useState<string | null>(prefill?.bookName ?? null)
+    const [bookFormat, setBookFormat] = useState<string | null>(prefill?.bookFormat ?? null)
+    const [calibrationRef, setCalibrationRef] = useState<string | null>(prefill?.calibrationRef ?? null)
+    const [calibrationMeta, setCalibrationMeta] = useState<CalibrationMeta | null>(prefill?.calibrationMeta ?? null)
     const [clippingsRef, setClippingsRef] = useState<string | null>(null)
     const [templateRef, setTemplateRef] = useState<string | null>(null)
     const [title, setTitle] = useState("")
@@ -84,8 +99,16 @@ export function FullRun() {
     const [uploadingBook, setUploadingBook] = useState(false)
     const [uploadingClippings, setUploadingClippings] = useState(false)
     const [uploadingCalibration, setUploadingCalibration] = useState(false)
-    const [externalBook, setExternalBook] = useState<ExternalArtifactSelection | null>(null)
-    const [externalCalibration, setExternalCalibration] = useState<ExternalArtifactSelection | null>(null)
+    const [externalBook, setExternalBook] = useState<ExternalArtifactSelection | null>(
+        prefill?.bookName
+            ? { name: prefill.bookName, format: prefill.bookFormat ?? null, version: 1 }
+            : null
+    )
+    const [externalCalibration, setExternalCalibration] = useState<ExternalArtifactSelection | null>(
+        prefill?.calibrationRef
+            ? { name: "calibration.txt", format: ".txt", version: 1 }
+            : null
+    )
     const [externalClippings, setExternalClippings] = useState<ClippingsStatus | null>(null)
     const [externalTemplateName, setExternalTemplateName] = useState<string | null>(null)
     const [toastMessage, setToastMessage] = useState<string | null>(null)
@@ -95,11 +118,41 @@ export function FullRun() {
     const canExtract = Boolean(bookRef && clippingsRef && templateRef) && !submitting && !isUploadingAny
     const advancedActiveCount = [title.trim().length > 0, debugMode, overwriteFyodorTemplate].filter(Boolean).length
 
+    function handleBookRefChange(nextRef: string | null) {
+        if (nextRef !== bookRef) {
+            setCalibrationRef(null)
+            setCalibrationMeta(null)
+        }
+        setBookRef(nextRef)
+    }
+
     function handleBookFormatChange(format: string | null) {
         setBookFormat(format)
         if (format === ".azw3" || format === ".mobi") {
             setCalibrationRef(null)
+            setCalibrationMeta(null)
         }
+    }
+
+    function handleCalibrationApplied(result: ApplyCalibrationResponse) {
+        setDraftId(result.draftId)
+        setCalibrationRef(result.draftId)
+        setCalibrationMeta({
+            pointsUsed: result.pointsUsed,
+            rmseLocations: result.rmseLocations,
+            highRmseWarning: result.highRmseWarning,
+        })
+        setToastMessage(`Calibration applied (${result.pointsUsed} locations)`)
+    }
+
+    function handleCalibrationRefManualChange(ref: string | null) {
+        setCalibrationRef(ref)
+        setCalibrationMeta(null)
+    }
+
+    function handleCalibrationCleared() {
+        setCalibrationRef(null)
+        setCalibrationMeta(null)
     }
 
     function handlePageDragEnter(e: DragEvent<HTMLElement>) {
@@ -193,7 +246,10 @@ export function FullRun() {
                 }
                 resolvedFormat = res.format ?? null
                 setBookRef(res.draftId ?? res.name)
+                setBookName(res.name)
                 handleBookFormatChange(resolvedFormat)
+                setCalibrationRef(null)
+                setCalibrationMeta(null)
                 dropVersionRef.current += 1
                 setExternalBook({
                     name: res.name,
@@ -217,6 +273,7 @@ export function FullRun() {
                     setDraftId(res.draftId)
                 }
                 setCalibrationRef(res.draftId ?? res.name)
+                setCalibrationMeta(null)
                 dropVersionRef.current += 1
                 setExternalCalibration({
                     name: res.name,
@@ -289,8 +346,9 @@ export function FullRun() {
                     type="book"
                     draftId={draftId}
                     onDraftIdResolved={setDraftId}
-                    onRefChange={setBookRef}
+                    onRefChange={handleBookRefChange}
                     onFormatChange={handleBookFormatChange}
+                    onNameChange={setBookName}
                     hint="Drag & drop a book (.epub, .azw3, .mobi) — or drop book + My Clippings.txt together"
                     externalSelection={externalBook}
                     uploadingExternal={uploadingBook}
@@ -298,24 +356,20 @@ export function FullRun() {
             </RunStep>
 
             <RunStep step={2} label="Calibration File (Optional)">
-                {isKindleBinary ? (
-                    <div className="bg-surface-container-low border border-outline-variant rounded-lg px-md py-sm">
-                        <p className="font-body text-label-md text-secondary">
-                            Calibration is not required for AZW3/MOBI files — exact Kindle locations are read directly from the book.
-                        </p>
-                    </div>
-                ) : (
-                    <ArtifactField
-                        type="calibration"
-                        draftId={draftId}
-                        onDraftIdResolved={setDraftId}
-                        onRefChange={setCalibrationRef}
-                        optional
-                        compact
-                        externalSelection={externalCalibration}
-                        uploadingExternal={uploadingCalibration}
-                    />
-                )}
+                <CalibrationStepField
+                    bookRef={bookRef}
+                    bookName={bookName}
+                    bookFormat={bookFormat}
+                    draftId={draftId}
+                    calibrationRef={calibrationRef}
+                    calibrationMeta={calibrationMeta}
+                    externalSelection={externalCalibration}
+                    uploadingExternal={uploadingCalibration}
+                    onDraftIdResolved={setDraftId}
+                    onCalibrationRefChange={handleCalibrationRefManualChange}
+                    onCalibrationApplied={handleCalibrationApplied}
+                    onCalibrationCleared={handleCalibrationCleared}
+                />
             </RunStep>
 
             <RunStep step={3} label="Clippings File">

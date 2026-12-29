@@ -2,6 +2,7 @@ package io.github.vlovric.dazaikindle.common.run;
 
 import java.io.IOException;
 import java.io.UncheckedIOException;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
@@ -173,6 +174,16 @@ public class RunRepository {
             file.transferTo(target);
         } catch (IOException e) {
             throw new UncheckedIOException("Failed to store uploaded file at " + target, e);
+        }
+        return target;
+    }
+
+    public Path storeText(String content, Path draftDir, String targetFileName) {
+        Path target = draftDir.resolve(targetFileName);
+        try {
+            Files.writeString(target, content, StandardCharsets.UTF_8);
+        } catch (IOException e) {
+            throw new UncheckedIOException("Failed to store text artifact at " + target, e);
         }
         return target;
     }

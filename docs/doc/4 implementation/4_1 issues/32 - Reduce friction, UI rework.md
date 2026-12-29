@@ -23,17 +23,16 @@ Running a book export through the Web UI currently requires too many clicks, mod
 
 ### 2. In-Browser EPUB Calibration (No Disk Round-Trip)
 Keep calibration modular and optional, while removing the `Generate → save .txt → edit externally → save → switch screens → re-upload` loop:
-- [ ] **TOC headings endpoint:** Expose an endpoint returning parsed TOC headings as JSON for a book.
-- [ ] **In-browser calibration editor**
-  - [ ] Provide an in-browser calibration editor where the user types 2+ Kindle location numbers directly next to headings (with live RMSE feedback).
-  - [ ] Support using the editor on `/new-run/calibration`.
-  - [ ] Support using the editor inline via a **"Calibrate now"** drawer in Full Run / Headings Only when an `.epub` is selected.
-- [ ] **Apply directly to draft run:** Clicking **Apply** writes the calibration directly into the active draft run without downloading/re-uploading a `.txt` file.
-- [ ] **Secondary `.txt` import/export:** Retain **Download `.txt` / Upload `.txt`** as secondary options for CLI parity and backup.
+- [x] **TOC headings endpoint:** Expose an endpoint returning parsed TOC headings as JSON for a book.
+- [x] **In-browser calibration editor**
+  - [x] Provide an in-browser calibration editor where the user types 2+ Kindle location numbers directly next to headings.
+  - [x] Support using the editor on `/new-run/calibration`.
+  - [x] Support using the editor inline via a **"Calibrate now"** drawer in Full Run / Headings Only when an `.epub` is selected.
+- [x] **Apply directly to draft run:** Clicking **Apply** writes the calibration directly into the active draft run without downloading/re-uploading a `.txt` file.
+- [x] **Secondary `.txt` import/export:** Retain **Download `.txt` / Upload `.txt`** as secondary options for CLI parity and backup.
 
 ### 3. Faster Post-Run & Re-Run Loops
 - [ ] **Land directly on the result:** After `Extract` completes, navigate straight to `/library/:name` (or show a completion summary with **Copy Markdown**, **Open Folder**, and **Download**) instead of redirecting to the full `/library` grid.
-- [ ] **1-click "Re-run" from Book Detail:** Add a **Re-run** action on `/library/:name` that opens `/new-run/full` pre-filled with that book, its existing calibration (if `.epub`), and the default template.
 - [ ] **Shared mode switcher across run screens:** Allow switching between `Full Run | Headings Only | Calibrate` at the top of the run page while preserving the currently selected book/draft so users never have to re-upload the same book when switching modes.
 
 ### 4. Error Presentation Across All Steps
@@ -48,7 +47,7 @@ Keep calibration modular and optional, while removing the `Generate → save .tx
 
 ## Acceptance Criteria
 - [x] A standard `.azw3`/`.mobi` full run with an existing clippings file and saved template takes at most **2 actions** (select/drop book → click Extract) with no scrolling required.
-- [ ] Calibrating an `.epub` can be completed entirely in-browser without saving or re-uploading a `.txt` file, while `.txt` import/export still works.
+- [x] Calibrating an `.epub` can be completed entirely in-browser without saving or re-uploading a `.txt` file, while `.txt` import/export still works.
 - [ ] Completing a run lands directly on the run's output/detail view; re-running an existing book from Library pre-fills its book and calibration.
 - [ ] Optional Kindle clippings pull path and auto-export output directory are configurable in `Paths`.
 - [ ] All upload, listing, and pipeline errors are clearly displayed on every screen.
