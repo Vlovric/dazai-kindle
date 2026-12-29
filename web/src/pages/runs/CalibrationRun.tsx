@@ -1,6 +1,7 @@
 import { useState } from "react"
 import { RunStep } from "../../components/run-form/RunStep"
 import { ArtifactField } from "../../components/run-form/ArtifactField"
+import { AdvancedOptions } from "../../components/run-form/AdvancedOptions"
 import { ToggleSwitch } from "../../components/run-form/ToggleSwitch"
 import { executeCalibration } from "../../api/execute"
 import { saveFile } from "../../utils/saveFile"
@@ -36,8 +37,8 @@ export function CalibrationRun() {
     }
 
     return (
-        <main className="max-w-[800px] mx-auto px-lg py-xl">
-            <h2 className="font-headline text-headline-md text-primary mb-xl">Generate Calibration File</h2>
+        <main className="max-w-[800px] mx-auto px-lg py-lg">
+            <h2 className="font-headline text-headline-md text-primary mb-lg">Generate Calibration File</h2>
 
             <RunStep step={1} label="Select Book">
                 <ArtifactField
@@ -48,22 +49,30 @@ export function CalibrationRun() {
                     onFormatChange={setBookFormat}
                 />
                 {isKindleBinary && (
-                    <div className="mt-sm bg-surface border border-outline-variant rounded-lg px-md py-sm">
-                        <p className="font-body text-body-md text-secondary">
+                    <div className="mt-sm bg-surface-container-low border border-outline-variant rounded-lg px-md py-sm">
+                        <p className="font-body text-label-md text-secondary">
                             Note: Calibration is not required for AZW3/MOBI files — exact Kindle locations are read directly during Full Run and Headings Only runs. You can still export the heading list here if needed.
                         </p>
                     </div>
                 )}
             </RunStep>
 
-            <RunStep step={2} label="Debug Mode">
-                <ToggleSwitch checked={debugMode} onChange={setDebugMode} />
-            </RunStep>
+            <AdvancedOptions summary="Debug Mode" activeCount={debugMode ? 1 : 0}>
+                <div className="flex items-center justify-between gap-md">
+                    <div>
+                        <p className="font-body text-label-md text-on-surface">Debug Mode</p>
+                        <p className="font-body text-label-sm text-secondary">
+                            Include diagnostic details in the generated file
+                        </p>
+                    </div>
+                    <ToggleSwitch checked={debugMode} onChange={setDebugMode} />
+                </div>
+            </AdvancedOptions>
 
             <button
                 onClick={handleGenerate}
                 disabled={!canGenerate}
-                className="w-full bg-primary text-on-primary rounded-lg py-md text-label-md font-body transition-opacity hover:opacity-90 disabled:opacity-50 disabled:cursor-not-allowed"
+                className="w-full bg-primary text-on-primary rounded-lg py-sm px-md text-label-md font-body transition-opacity hover:opacity-90 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
             >
                 {submitting ? "Generating…" : "Generate"}
             </button>
