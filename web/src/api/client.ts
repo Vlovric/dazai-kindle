@@ -4,13 +4,31 @@
 // forwards "/api" to the backend running on localhost:8080.
 const BASE_URL = '/api';
 
+export class ApiError extends Error {
+    readonly status: number;
+
+    constructor(message: string, status: number) {
+        super(message);
+        this.name = 'ApiError';
+        this.status = status;
+    }
+}
+
 async function throwApiError(response: Response, fallback: string): Promise<never> {
     const body = await response.json().catch(() => null);
-    throw new Error(body?.message ?? fallback);
+    throw new ApiError(body?.message ?? fallback, response.status);
+}
+
+async function safeFetch(input: string, init?: RequestInit): Promise<Response> {
+    try {
+        return await fetch(input, init);
+    } catch {
+        throw new ApiError('Unable to reach the server. Check that the backend is running and try again.', 0);
+    }
 }
 
 export async function apiGet<T>(path: string): Promise<T>{
-    const response = await fetch(`${BASE_URL}${path}`);
+    const response = await safeFetch(`${BASE_URL}${path}`);
     if(!response.ok){
         await throwApiError(response, `GET ${path} failed: ${response.status} ${response.statusText}`);
     }
@@ -18,7 +36,7 @@ export async function apiGet<T>(path: string): Promise<T>{
 }
 
 export async function apiPut<T>(path: string, body: unknown): Promise<T>{
-    const response = await fetch(`${BASE_URL}${path}`, {
+    const response = await safeFetch(`${BASE_URL}${path}`, {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(body),
@@ -30,7 +48,7 @@ export async function apiPut<T>(path: string, body: unknown): Promise<T>{
 }
 
 export async function apiPost<T>(path: string, body: unknown): Promise<T>{
-    const response = await fetch(`${BASE_URL}${path}`, {
+    const response = await safeFetch(`${BASE_URL}${path}`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(body),
@@ -42,14 +60,14 @@ export async function apiPost<T>(path: string, body: unknown): Promise<T>{
 }
 
 export async function apiPostEmpty(path: string): Promise<void>{
-    const response = await fetch(`${BASE_URL}${path}`, { method: 'POST' });
+    const response = await safeFetch(`${BASE_URL}${path}`, { method: 'POST' });
     if(!response.ok){
         await throwApiError(response, `POST ${path} failed: ${response.status} ${response.statusText}`);
     }
 }
 
 export async function apiDelete(path: string): Promise<void>{
-    const response = await fetch(`${BASE_URL}${path}`, { method: 'DELETE' });
+    const response = await safeFetch(`${BASE_URL}${path}`, { method: 'DELETE' });
     if(!response.ok){
         await throwApiError(response, `DELETE ${path} failed: ${response.status} ${response.statusText}`);
     }
@@ -61,7 +79,7 @@ function filenameFromContentDisposition(header: string | null, fallback: string)
 }
 
 export async function apiGetBlob(path: string, fallbackFilename: string): Promise<{ blob: Blob, filename: string }>{
-    const response = await fetch(`${BASE_URL}${path}`);
+    const response = await safeFetch(`${BASE_URL}${path}`);
     if(!response.ok){
         await throwApiError(response, `GET ${path} failed: ${response.status} ${response.statusText}`);
     }
@@ -71,7 +89,7 @@ export async function apiGetBlob(path: string, fallbackFilename: string): Promis
 }
 
 export async function apiPostBlob(path: string, body: unknown, fallbackFilename: string): Promise<{ blob: Blob, filename: string }>{
-    const response = await fetch(`${BASE_URL}${path}`, {
+    const response = await safeFetch(`${BASE_URL}${path}`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(body),
@@ -85,7 +103,7 @@ export async function apiPostBlob(path: string, body: unknown, fallbackFilename:
 }
 
 export async function apiPostForm<T>(path: string, form: FormData): Promise<T>{
-    const response = await fetch(`${BASE_URL}${path}`, {
+    const response = await safeFetch(`${BASE_URL}${path}`, {
         method: 'POST',
         body: form,
     });

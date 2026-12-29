@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState, type DragEvent } from "react"
+import { ApiError } from "../../api/client"
 import { getClippings } from "../../api/clippings"
 import { uploadClippings } from "../../api/files"
+import { ErrorBanner } from "../ErrorBanner"
 import { formatDateTime, formatRelativeTime } from "../../utils/formatDate"
 
 export interface ClippingsStatus {
@@ -42,12 +44,16 @@ export function ClippingsField({
             .then((res) => {
                 if (cancelled) return
                 setFetchedInfo({ name: res.name, uploadedAt: res.uploadedAt })
+                setError(null)
                 onRefChange("current")
             })
-            .catch(() => {
+            .catch((e) => {
                 if (cancelled) return
                 setFetchedInfo(null)
                 onRefChange(null)
+                if (!(e instanceof ApiError && e.status === 404)) {
+                    setError(e instanceof Error ? e.message : "Failed to check clippings file")
+                }
             })
             .finally(() => {
                 if (!cancelled) setLoading(false)
@@ -188,7 +194,14 @@ export function ClippingsField({
                 </div>
             )}
 
-            {error && <p className="font-body text-label-md text-error mt-sm">{error}</p>}
+            {error && (
+                <ErrorBanner
+                    title="Clippings error"
+                    message={error}
+                    onDismiss={() => setError(null)}
+                    className="mt-sm"
+                />
+            )}
         </div>
     )
 }

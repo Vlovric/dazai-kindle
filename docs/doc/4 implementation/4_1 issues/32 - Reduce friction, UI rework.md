@@ -32,12 +32,12 @@ Keep calibration modular and optional, while removing the `Generate → save .tx
 - [x] **Secondary `.txt` import/export:** Retain **Download `.txt` / Upload `.txt`** as secondary options for CLI parity and backup.
 
 ### 3. Faster Post-Run & Re-Run Loops
-- [ ] **Land directly on the result:** After `Extract` completes, navigate straight to `/library/:name` (or show a completion summary with **Copy Markdown**, **Open Folder**, and **Download**) instead of redirecting to the full `/library` grid.
-- [ ] **Shared mode switcher across run screens:** Allow switching between `Full Run | Headings Only | Calibrate` at the top of the run page while preserving the currently selected book/draft so users never have to re-upload the same book when switching modes.
+- [x] **Land directly on the result:** After `Extract` completes, navigate straight to `/library/:name` (or show a completion summary with **Copy Markdown**, **Open Folder**, and **Download**) instead of redirecting to the full `/library` grid.
+- [x] **Shared mode switcher across run screens:** Allow switching between `Full Run | Headings Only | Calibrate` at the top of the run page while preserving the currently selected book/draft so users never have to re-upload the same book when switching modes.
 
 ### 4. Error Presentation Across All Steps
-- [ ] **Prominent structured error UI:** Present server, upload, and pipeline errors prominently in every step and screen (structured error banner / toast with clear failure cause, e.g. DRM-encrypted book, Fyodor mismatch, invalid template, missing file) instead of easy-to-miss small inline text below submit buttons.
-- [ ] **Consistent async error handling:** Ensure every async action (upload, list, preview, execute, open, export, delete) consistently reports errors cleanly to the user.
+- [x] **Prominent structured error UI:** Present server, upload, and pipeline errors prominently in every step and screen (structured error banner / toast with clear failure cause, e.g. DRM-encrypted book, Fyodor mismatch, invalid template, missing file) instead of easy-to-miss small inline text below submit buttons.
+- [x] **Consistent async error handling:** Ensure every async action (upload, list, preview, execute, open, export, delete) consistently reports errors cleanly to the user.
 
 ### 5. Dark Mode
 - [ ] **Dark theme palette:** Define a dark theme palette using the existing semantic CSS design tokens (`surface`, `on-surface`, `primary`, `secondary`, `outline-variant`, etc.).
@@ -48,9 +48,9 @@ Keep calibration modular and optional, while removing the `Generate → save .tx
 ## Acceptance Criteria
 - [x] A standard `.azw3`/`.mobi` full run with an existing clippings file and saved template takes at most **2 actions** (select/drop book → click Extract) with no scrolling required.
 - [x] Calibrating an `.epub` can be completed entirely in-browser without saving or re-uploading a `.txt` file, while `.txt` import/export still works.
-- [ ] Completing a run lands directly on the run's output/detail view; re-running an existing book from Library pre-fills its book and calibration.
+- [x] Completing a run lands directly on the run's output/detail view; re-running an existing book from Library pre-fills its book and calibration.
 - [ ] Optional Kindle clippings pull path and auto-export output directory are configurable in `Paths`.
-- [ ] All upload, listing, and pipeline errors are clearly displayed on every screen.
+- [x] All upload, listing, and pipeline errors are clearly displayed on every screen.
 - [ ] Dark mode toggles cleanly across all pages and persists across reloads.
 - [ ] Relevant documentation and tests are updated:
   - [ ] API spec

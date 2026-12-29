@@ -407,3 +407,13 @@ For `.epub` books, you can calibrate entirely in the browser without downloading
    - **High RMSE (`> 5.0` locations)** still saves the calibration (matching CLI behavior) and displays a warning banner in Step 2 so you can click **Edit** to review or add more points before running **Extract**.
 5. **Persisted on disk:** Once **Extract** finishes, the generated `calibration.txt` is stored permanently on disk inside the completed run's library folder alongside the book and rendered markdown output.
 6. **`.txt` import/export (CLI parity & backup):** Both the editor toolbar and Step 2 retain **Upload `.txt`**, **Download `.txt`** (downloads either a blank template or your currently entered locations), and **Library** selection as secondary options.
+
+### Post-Run Results, Re-Runs & Mode Switching
+
+- **Direct landing on results:** Completing a **Full Run** or **Headings Only** run navigates directly to that book's detail page (`/library/:name`) with a completion confirmation banner and quick-action buttons: **Copy Markdown**, **Download**, and **Open Folder**.
+- **1-click Re-run:** Click **Re-run** on any book detail page in the Library to open `/new-run/full` pre-filled with that book, its existing calibration (if `.epub`), the current server clippings file, and your default/last-used template.
+- **Shared mode switcher:** Switch freely between **Full Run | Headings Only | Calibrate** using the mode switcher at the top of any run screen — your selected book, active draft, and applied calibration stay intact without re-uploading.
+
+### Error Reporting
+
+All screens and async actions (file uploads, library/template listing, template previews, pipeline runs, opening folders, exporting, deleting, and updating filesystem paths) display prominent, dismissible error banners detailing the exact server or pipeline failure cause (such as DRM-encrypted books, invalid template naming/syntax, missing files, or Fyodor mismatches).

@@ -1,6 +1,7 @@
 import { useRef, useState, type DragEvent } from "react"
 import { Dropzone } from "./Dropzone"
 import { LibraryPickerModal } from "./LibraryPickerModal"
+import { ErrorBanner } from "../ErrorBanner"
 import { uploadArtifact } from "../../api/files"
 import type { ArtifactType } from "../../dto/files"
 
@@ -18,74 +19,58 @@ const HINT: Record<ArtifactType, string> = {
     headingsTemplate: "Drag & drop your headings template (filename must end in \"_h\"), or click to upload",
 }
 
-export interface ExternalArtifactSelection {
+export interface ArtifactSelection {
+    ref: string
     name: string
     format: string | null
-    version: number
+    draftId?: string | null
 }
 
 /**
- * One "select an artifact" control, shared across run screens for books and
+ * Controlled artifact selector shared across run screens for books and
  * calibration files. Supports direct drag-and-drop / upload as well as 1-click
- * "Choose from Library" without a separate ModeToggle step.
+ * "Choose from Library" while syncing with RunDraftContext across mode switches.
  */
 export function ArtifactField({
     type,
     draftId,
-    onDraftIdResolved,
-    onRefChange,
-    onFormatChange,
-    onNameChange,
+    selectedName,
+    selectedFormat = null,
+    onSelected,
+    onClear,
     optional = false,
     compact = false,
     hint,
-    externalSelection,
     uploadingExternal = false,
 }: {
     type: ArtifactType
     draftId: string | null
-    onDraftIdResolved: (draftId: string) => void
-    onRefChange: (ref: string | null) => void
-    onFormatChange?: (format: string | null) => void
-    onNameChange?: (name: string | null) => void
+    selectedName: string | null
+    selectedFormat?: string | null
+    onSelected: (selection: ArtifactSelection) => void
+    onClear: () => void
     optional?: boolean
     compact?: boolean
     hint?: string
-    externalSelection?: ExternalArtifactSelection | null
     uploadingExternal?: boolean
 }) {
     const compactInputRef = useRef<HTMLInputElement>(null)
-    const [localOverride, setLocalOverride] = useState<{
-        name: string | null
-        format: string | null
-        externalVersion: number
-    } | null>(null)
     const [uploading, setUploading] = useState(false)
     const [dragActive, setDragActive] = useState(false)
     const [error, setError] = useState<string | null>(null)
     const [modalOpen, setModalOpen] = useState(false)
-
-    const externalVersion = externalSelection?.version ?? 0
-    const useExternal = Boolean(externalSelection) && (!localOverride || localOverride.externalVersion < externalVersion)
-    const selectedName = useExternal ? externalSelection!.name : (localOverride?.name ?? null)
-    const selectedFormat = useExternal ? externalSelection!.format : (localOverride?.format ?? null)
 
     async function handleFile(file: File) {
         setUploading(true)
         setError(null)
         try {
             const response = await uploadArtifact(type, file, draftId)
-            setLocalOverride({
+            onSelected({
+                ref: response.draftId ?? response.name,
                 name: response.name,
                 format: response.format ?? null,
-                externalVersion,
+                draftId: response.draftId ?? draftId,
             })
-            if (response.draftId) {
-                onDraftIdResolved(response.draftId)
-            }
-            onRefChange(response.draftId ?? response.name)
-            onFormatChange?.(response.format ?? null)
-            onNameChange?.(response.name)
         } catch (e) {
             setError(e instanceof Error ? e.message : "Upload failed")
         } finally {
@@ -94,20 +79,18 @@ export function ArtifactField({
     }
 
     function handleConfirmSelection(name: string, format: string | null) {
-        setLocalOverride({ name, format, externalVersion })
         setError(null)
-        onRefChange(name)
-        onFormatChange?.(format)
-        onNameChange?.(name)
+        onSelected({
+            ref: name,
+            name,
+            format,
+        })
         setModalOpen(false)
     }
 
     function handleClear() {
-        setLocalOverride({ name: null, format: null, externalVersion })
         setError(null)
-        onRefChange(null)
-        onFormatChange?.(null)
-        onNameChange?.(null)
+        onClear()
     }
 
     function handleCompactDrop(e: DragEvent<HTMLDivElement>) {
@@ -187,7 +170,14 @@ export function ArtifactField({
                         )}
                     </div>
                 </div>
-                {error && <p className="font-body text-label-md text-error mt-sm">{error}</p>}
+                {error && (
+                    <ErrorBanner
+                        title="Upload failed"
+                        message={error}
+                        onDismiss={() => setError(null)}
+                        className="mt-sm"
+                    />
+                )}
                 {modalOpen && (
                     <LibraryPickerModal
                         type={type}
@@ -229,7 +219,14 @@ export function ArtifactField({
                     </button>
                 )}
             </div>
-            {error && <p className="font-body text-label-md text-error mt-sm">{error}</p>}
+            {error && (
+                <ErrorBanner
+                    title="Upload failed"
+                    message={error}
+                    onDismiss={() => setError(null)}
+                    className="mt-sm"
+                />
+            )}
             {modalOpen && (
                 <LibraryPickerModal
                     type={type}

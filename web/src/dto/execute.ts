@@ -10,6 +10,7 @@ export interface FullRunRequest {
 
 export interface ExecuteResponse {
     runId: string
+    runName: string
 }
 
 export interface CalibrationRunRequest {

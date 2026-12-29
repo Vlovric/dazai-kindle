@@ -1,9 +1,9 @@
 import { useRef, useState, type DragEvent } from "react"
 import { LibraryPickerModal } from "./LibraryPickerModal"
 import { CalibrationDrawer } from "./CalibrationDrawer"
+import { ErrorBanner } from "../ErrorBanner"
 import { uploadArtifact } from "../../api/files"
 import type { ApplyCalibrationResponse } from "../../dto/files"
-import type { ExternalArtifactSelection } from "./ArtifactField"
 
 export interface CalibrationMeta {
     pointsUsed: number
@@ -24,11 +24,11 @@ export function CalibrationStepField({
     bookFormat,
     draftId,
     calibrationRef,
+    calibrationName,
     calibrationMeta,
-    externalSelection,
     uploadingExternal = false,
     onDraftIdResolved,
-    onCalibrationRefChange,
+    onCalibrationSelected,
     onCalibrationApplied,
     onCalibrationCleared,
 }: {
@@ -37,33 +37,24 @@ export function CalibrationStepField({
     bookFormat: string | null
     draftId: string | null
     calibrationRef: string | null
+    calibrationName: string | null
     calibrationMeta: CalibrationMeta | null
-    externalSelection?: ExternalArtifactSelection | null
     uploadingExternal?: boolean
     onDraftIdResolved: (draftId: string) => void
-    onCalibrationRefChange: (ref: string | null) => void
+    onCalibrationSelected: (selection: { ref: string, name: string, draftId?: string | null }) => void
     onCalibrationApplied: (result: ApplyCalibrationResponse) => void
     onCalibrationCleared: () => void
 }) {
     const fileInputRef = useRef<HTMLInputElement>(null)
     const [drawerOpen, setDrawerOpen] = useState(false)
     const [modalOpen, setModalOpen] = useState(false)
-    const [localOverride, setLocalOverride] = useState<{
-        name: string | null
-        externalVersion: number
-    } | null>(null)
     const [uploading, setUploading] = useState(false)
     const [dragActive, setDragActive] = useState(false)
     const [error, setError] = useState<string | null>(null)
 
     const isKindleBinary = bookFormat === ".azw3" || bookFormat === ".mobi"
     const isEpub = Boolean(bookRef) && bookFormat === ".epub"
-
-    const externalVersion = externalSelection?.version ?? 0
-    const useExternal = Boolean(externalSelection) && (!localOverride || localOverride.externalVersion < externalVersion)
-    const selectedName = calibrationRef
-        ? (useExternal ? externalSelection!.name : (localOverride?.name ?? "calibration.txt"))
-        : null
+    const selectedName = calibrationRef ? (calibrationName ?? "calibration.txt") : null
 
     if (isKindleBinary) {
         return (
@@ -80,11 +71,11 @@ export function CalibrationStepField({
         setError(null)
         try {
             const response = await uploadArtifact("calibration", file, draftId)
-            setLocalOverride({ name: response.name, externalVersion })
-            if (response.draftId) {
-                onDraftIdResolved(response.draftId)
-            }
-            onCalibrationRefChange(response.draftId ?? response.name)
+            onCalibrationSelected({
+                ref: response.draftId ?? response.name,
+                name: response.name,
+                draftId: response.draftId ?? draftId,
+            })
         } catch (e) {
             setError(e instanceof Error ? e.message : "Upload failed")
         } finally {
@@ -93,20 +84,17 @@ export function CalibrationStepField({
     }
 
     function handleConfirmLibrary(name: string) {
-        setLocalOverride({ name, externalVersion })
         setError(null)
-        onCalibrationRefChange(name)
+        onCalibrationSelected({ ref: name, name })
         setModalOpen(false)
     }
 
     function handleClear() {
-        setLocalOverride({ name: null, externalVersion })
         setError(null)
         onCalibrationCleared()
     }
 
     function handleApplied(result: ApplyCalibrationResponse) {
-        setLocalOverride({ name: result.name, externalVersion })
         setError(null)
         onCalibrationApplied(result)
         setDrawerOpen(false)
@@ -229,12 +217,19 @@ export function CalibrationStepField({
             </div>
 
             {calibrationMeta?.highRmseWarning && calibrationMeta.rmseLocations !== null && (
-                <div className="mt-xs bg-error-container/70 text-on-error-container rounded-lg px-md py-xs font-body text-label-md">
+                <div className="mt-xs bg-error-container/70 border border-error/30 text-on-error-container rounded-lg px-md py-xs font-body text-label-md">
                     High calibration RMSE ({calibrationMeta.rmseLocations.toFixed(1)} locations &gt; 5.0) — results may be inaccurate. Click <strong>Edit</strong> to double-check locations or add more points.
                 </div>
             )}
 
-            {error && <p className="font-body text-label-md text-error mt-sm">{error}</p>}
+            {error && (
+                <ErrorBanner
+                    title="Calibration upload failed"
+                    message={error}
+                    onDismiss={() => setError(null)}
+                    className="mt-sm"
+                />
+            )}
 
             {modalOpen && (
                 <LibraryPickerModal

@@ -4,6 +4,7 @@ import type { SortOrder, TemplateFilter, TemplateSortField, TemplateSummary } fr
 import { TemplateEntryCard } from "../components/TemplateEntryCard"
 import { SelectionActionBar } from "../components/SelectionActionBar"
 import { ConfirmDialog } from "../components/ConfirmDialog"
+import { ErrorBanner } from "../components/ErrorBanner"
 import { saveFile } from "../utils/saveFile"
 
 const FILTER_LABELS: Record<TemplateFilter, string> = {
@@ -149,7 +150,22 @@ export function Templates() {
                 />
             </div>
 
-            {uploadError && <p className="font-body text-label-md text-error mb-md">{uploadError}</p>}
+            {uploadError && (
+                <ErrorBanner
+                    title="Template upload failed"
+                    message={uploadError}
+                    onDismiss={() => setUploadError(null)}
+                    className="mb-md"
+                />
+            )}
+            {actionError && (
+                <ErrorBanner
+                    title="Action failed"
+                    message={actionError}
+                    onDismiss={() => setActionError(null)}
+                    className="mb-md"
+                />
+            )}
 
             <div className="flex items-center justify-between mb-lg gap-sm">
                 <div className="flex items-center gap-sm">
@@ -190,7 +206,13 @@ export function Templates() {
             </div>
 
             {loading && <p className="font-body text-body-md text-secondary">Loading…</p>}
-            {loadError && <p className="font-body text-body-md text-error">Failed to load templates: {loadError}</p>}
+            {loadError && (
+                <ErrorBanner
+                    title="Failed to load templates"
+                    message={loadError}
+                    className="mb-md"
+                />
+            )}
 
             {!loading && !loadError && templates.length === 0 && (
                 <p className="font-body text-body-md text-secondary">No templates yet.</p>
@@ -218,8 +240,6 @@ export function Templates() {
                     onExport={handleExport}
                 />
             )}
-
-            {actionError && <p className="font-body text-label-md text-error mt-sm">{actionError}</p>}
 
             {totalPages > 1 && (
                 <div className="flex items-center justify-end gap-sm mt-lg">

@@ -151,7 +151,8 @@ class ExecuteControllerIntegrationTest extends IntegrationTestSupport {
                 .contentType("application/json")
                 .content(objectMapper.writeValueAsString(request)))
             .andExpect(MockMvcResultMatchers.status().isAccepted())
-            .andExpect(MockMvcResultMatchers.jsonPath("$.runId").exists());
+            .andExpect(MockMvcResultMatchers.jsonPath("$.runId").exists())
+            .andExpect(MockMvcResultMatchers.jsonPath("$.runName").value(BOOK_TITLE));
 
         mockMvc.perform(MockMvcRequestBuilders.get("/api/runs/{name}", BOOK_TITLE))
             .andExpect(MockMvcResultMatchers.status().isOk())
@@ -176,7 +177,8 @@ class ExecuteControllerIntegrationTest extends IntegrationTestSupport {
                     .contentType("application/json")
                     .content(objectMapper.writeValueAsString(request)))
                 .andExpect(MockMvcResultMatchers.status().isAccepted())
-                .andExpect(MockMvcResultMatchers.jsonPath("$.runId").exists());
+                .andExpect(MockMvcResultMatchers.jsonPath("$.runId").exists())
+                .andExpect(MockMvcResultMatchers.jsonPath("$.runName").value(BOOK_TITLE));
         }
 
         mockMvc.perform(MockMvcRequestBuilders.get("/api/runs/{name}", BOOK_TITLE))
@@ -256,7 +258,8 @@ class ExecuteControllerIntegrationTest extends IntegrationTestSupport {
                 .contentType("application/json")
                 .content(objectMapper.writeValueAsString(request)))
             .andExpect(MockMvcResultMatchers.status().isAccepted())
-            .andExpect(MockMvcResultMatchers.jsonPath("$.runId").exists());
+            .andExpect(MockMvcResultMatchers.jsonPath("$.runId").exists())
+            .andExpect(MockMvcResultMatchers.jsonPath("$.runName").value(BOOK_TITLE));
 
         mockMvc.perform(MockMvcRequestBuilders.get("/api/runs/{name}", BOOK_TITLE))
             .andExpect(MockMvcResultMatchers.status().isOk())
@@ -282,7 +285,8 @@ class ExecuteControllerIntegrationTest extends IntegrationTestSupport {
                     .contentType("application/json")
                     .content(objectMapper.writeValueAsString(request)))
                 .andExpect(MockMvcResultMatchers.status().isAccepted())
-                .andExpect(MockMvcResultMatchers.jsonPath("$.runId").exists());
+                .andExpect(MockMvcResultMatchers.jsonPath("$.runId").exists())
+                .andExpect(MockMvcResultMatchers.jsonPath("$.runName").value(BOOK_TITLE));
         }
 
         mockMvc.perform(MockMvcRequestBuilders.get("/api/runs/{name}", BOOK_TITLE))

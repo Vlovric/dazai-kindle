@@ -88,9 +88,9 @@ public class ExecuteService {
         String title = (result.bookTitle() != null && !result.bookTitle().isBlank())
             ? result.bookTitle()
             : request.title();
-        runRepository.finalize(draft, title);
+        Path finalized = runRepository.finalize(draft, title);
 
-        return new ExecuteResponse(runId);
+        return new ExecuteResponse(runId, finalized.getFileName().toString());
     }
 
     /**
@@ -146,9 +146,9 @@ public class ExecuteService {
         String title = (result.bookTitle() != null && !result.bookTitle().isBlank())
             ? result.bookTitle()
             : "Untitled_" + runId;
-        runRepository.finalize(draft, title);
+        Path finalized = runRepository.finalize(draft, title);
 
-        return new ExecuteResponse(runId);
+        return new ExecuteResponse(runId, finalized.getFileName().toString());
     }
 
     /**

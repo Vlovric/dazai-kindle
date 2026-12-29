@@ -2,6 +2,7 @@ import { useNavigate } from "react-router-dom"
 import { useStats } from "../hooks/useStats"
 import { StatsBar } from "../components/StatsBar"
 import { RunCard } from "../components/RunCard"
+import { ErrorBanner } from "../components/ErrorBanner"
 
 const RUN_TYPES = [
     { title: "Full Run", explanation: "Parse clippings and render output using a template.", path: "/new-run/full" },
@@ -38,7 +39,7 @@ export function Dashboard() {
                     <h2 className="font-headline text-headline-md text-primary">Stats</h2>
                 </div>
                 {loading && <p className="font-body text-body-md text-secondary">Loading…</p>}
-                {error && <p className="font-body text-body-md text-error">Failed to load stats: {error}</p>}
+                {error && <ErrorBanner title="Failed to load stats" message={error} />}
                 {stats && <StatsBar stats={stats} />}
             </section>
         </main>

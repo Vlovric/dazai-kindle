@@ -6,6 +6,7 @@ import type { RunSortField, RunSummary, SortOrder } from "../dto/runs"
 import { RunEntryCard } from "../components/RunEntryCard"
 import { SelectionActionBar } from "../components/SelectionActionBar"
 import { ConfirmDialog } from "../components/ConfirmDialog"
+import { ErrorBanner } from "../components/ErrorBanner"
 import { saveFile } from "../utils/saveFile"
 
 const SORT_LABELS: Record<RunSortField, string> = {
@@ -147,7 +148,21 @@ export function Library() {
             </div>
 
             {loading && <p className="font-body text-body-md text-secondary">Loading…</p>}
-            {loadError && <p className="font-body text-body-md text-error">Failed to load runs: {loadError}</p>}
+            {loadError && (
+                <ErrorBanner
+                    title="Failed to load runs"
+                    message={loadError}
+                    className="mb-md"
+                />
+            )}
+            {actionError && (
+                <ErrorBanner
+                    title="Action failed"
+                    message={actionError}
+                    onDismiss={() => setActionError(null)}
+                    className="mb-md"
+                />
+            )}
 
             {!loading && !loadError && runs.length === 0 && (
                 <p className="font-body text-body-md text-secondary">No past runs yet.</p>
@@ -175,8 +190,6 @@ export function Library() {
                     onExport={handleExport}
                 />
             )}
-
-            {actionError && <p className="font-body text-label-md text-error mt-sm">{actionError}</p>}
 
             {totalPages > 1 && (
                 <div className="flex items-center justify-end gap-sm mt-lg">

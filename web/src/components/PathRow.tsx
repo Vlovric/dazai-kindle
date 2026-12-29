@@ -1,4 +1,5 @@
 import { useState } from "react"
+import { ErrorBanner } from "./ErrorBanner"
 
 export function PathRow({ label, path, onChange }: {
     label: string
@@ -39,7 +40,14 @@ export function PathRow({ label, path, onChange }: {
                     {saving ? "Saving…" : "Change"}
                 </button>
             </div>
-            {error && <p className="text-label-md font-body text-error mt-sm">{error}</p>}
+            {error && (
+                <ErrorBanner
+                    title={`Failed to update ${label} path`}
+                    message={error}
+                    onDismiss={() => setError(null)}
+                    className="mt-md"
+                />
+            )}
         </div>
     )
 }

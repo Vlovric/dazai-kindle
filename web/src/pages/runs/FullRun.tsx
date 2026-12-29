@@ -1,26 +1,20 @@
 import { useRef, useState, type DragEvent } from "react"
-import { useLocation, useNavigate } from "react-router-dom"
+import { useNavigate } from "react-router-dom"
+import { RunModeSwitcher } from "../../components/run-form/RunModeSwitcher"
 import { RunStep } from "../../components/run-form/RunStep"
-import { ArtifactField, type ExternalArtifactSelection } from "../../components/run-form/ArtifactField"
-import { CalibrationStepField, type CalibrationMeta } from "../../components/run-form/CalibrationStepField"
+import { ArtifactField } from "../../components/run-form/ArtifactField"
+import { CalibrationStepField } from "../../components/run-form/CalibrationStepField"
 import { ClippingsField, type ClippingsStatus } from "../../components/run-form/ClippingsField"
 import { TemplateSelector } from "../../components/run-form/TemplateSelector"
 import { AdvancedOptions } from "../../components/run-form/AdvancedOptions"
 import { ToggleSwitch } from "../../components/run-form/ToggleSwitch"
+import { ErrorBanner } from "../../components/ErrorBanner"
 import { Toast } from "../../components/Toast"
+import { useRunDraft } from "../../hooks/useRunDraft"
 import { executeFull } from "../../api/execute"
 import { uploadArtifact, uploadClippings } from "../../api/files"
 import type { ApplyCalibrationResponse } from "../../dto/files"
 import { setLastUsedTemplate } from "../../utils/templatePreferences"
-
-export interface RunPrefillState {
-    draftId?: string | null
-    bookRef?: string | null
-    bookName?: string | null
-    bookFormat?: string | null
-    calibrationRef?: string | null
-    calibrationMeta?: CalibrationMeta | null
-}
 
 const BOOK_EXTENSIONS = new Set([".epub", ".azw3", ".mobi"])
 
@@ -76,17 +70,10 @@ function classifyDroppedFiles(files: File[]): DroppedBatch {
 
 export function FullRun() {
     const navigate = useNavigate()
-    const location = useLocation()
-    const prefill = (location.state as RunPrefillState | null) ?? null
+    const { draft, setDraftId, setBook, setCalibration, clearDraft } = useRunDraft()
     const dragDepthRef = useRef(0)
-    const dropVersionRef = useRef(prefill?.bookName ? 1 : 0)
+    const dropVersionRef = useRef(0)
 
-    const [draftId, setDraftId] = useState<string | null>(prefill?.draftId ?? null)
-    const [bookRef, setBookRef] = useState<string | null>(prefill?.bookRef ?? null)
-    const [bookName, setBookName] = useState<string | null>(prefill?.bookName ?? null)
-    const [bookFormat, setBookFormat] = useState<string | null>(prefill?.bookFormat ?? null)
-    const [calibrationRef, setCalibrationRef] = useState<string | null>(prefill?.calibrationRef ?? null)
-    const [calibrationMeta, setCalibrationMeta] = useState<CalibrationMeta | null>(prefill?.calibrationMeta ?? null)
     const [clippingsRef, setClippingsRef] = useState<string | null>(null)
     const [templateRef, setTemplateRef] = useState<string | null>(null)
     const [title, setTitle] = useState("")
@@ -99,60 +86,27 @@ export function FullRun() {
     const [uploadingBook, setUploadingBook] = useState(false)
     const [uploadingClippings, setUploadingClippings] = useState(false)
     const [uploadingCalibration, setUploadingCalibration] = useState(false)
-    const [externalBook, setExternalBook] = useState<ExternalArtifactSelection | null>(
-        prefill?.bookName
-            ? { name: prefill.bookName, format: prefill.bookFormat ?? null, version: 1 }
-            : null
-    )
-    const [externalCalibration, setExternalCalibration] = useState<ExternalArtifactSelection | null>(
-        prefill?.calibrationRef
-            ? { name: "calibration.txt", format: ".txt", version: 1 }
-            : null
-    )
     const [externalClippings, setExternalClippings] = useState<ClippingsStatus | null>(null)
     const [externalTemplateName, setExternalTemplateName] = useState<string | null>(null)
     const [toastMessage, setToastMessage] = useState<string | null>(null)
 
-    const isKindleBinary = bookFormat === ".azw3" || bookFormat === ".mobi"
+    const isKindleBinary = draft.bookFormat === ".azw3" || draft.bookFormat === ".mobi"
     const isUploadingAny = uploadingBook || uploadingClippings || uploadingCalibration
-    const canExtract = Boolean(bookRef && clippingsRef && templateRef) && !submitting && !isUploadingAny
+    const canExtract = Boolean(draft.bookRef && clippingsRef && templateRef) && !submitting && !isUploadingAny
     const advancedActiveCount = [title.trim().length > 0, debugMode, overwriteFyodorTemplate].filter(Boolean).length
 
-    function handleBookRefChange(nextRef: string | null) {
-        if (nextRef !== bookRef) {
-            setCalibrationRef(null)
-            setCalibrationMeta(null)
-        }
-        setBookRef(nextRef)
-    }
-
-    function handleBookFormatChange(format: string | null) {
-        setBookFormat(format)
-        if (format === ".azw3" || format === ".mobi") {
-            setCalibrationRef(null)
-            setCalibrationMeta(null)
-        }
-    }
-
     function handleCalibrationApplied(result: ApplyCalibrationResponse) {
-        setDraftId(result.draftId)
-        setCalibrationRef(result.draftId)
-        setCalibrationMeta({
-            pointsUsed: result.pointsUsed,
-            rmseLocations: result.rmseLocations,
-            highRmseWarning: result.highRmseWarning,
+        setCalibration({
+            ref: result.draftId,
+            name: result.name,
+            draftId: result.draftId,
+            meta: {
+                pointsUsed: result.pointsUsed,
+                rmseLocations: result.rmseLocations,
+                highRmseWarning: result.highRmseWarning,
+            },
         })
         setToastMessage(`Calibration applied (${result.pointsUsed} locations)`)
-    }
-
-    function handleCalibrationRefManualChange(ref: string | null) {
-        setCalibrationRef(ref)
-        setCalibrationMeta(null)
-    }
-
-    function handleCalibrationCleared() {
-        setCalibrationRef(null)
-        setCalibrationMeta(null)
     }
 
     function handlePageDragEnter(e: DragEvent<HTMLElement>) {
@@ -195,8 +149,8 @@ export function FullRun() {
             errors.push(`Unsupported file(s) skipped: ${unsupported.join(", ")}`)
         }
 
-        let resolvedDraftId = draftId
-        let resolvedFormat = bookFormat
+        let resolvedDraftId = draft.draftId
+        let resolvedFormat = draft.bookFormat
 
         const independentTasks: Promise<void>[] = []
 
@@ -242,19 +196,13 @@ export function FullRun() {
                 const res = await uploadArtifact("book", bookFile, resolvedDraftId)
                 if (res.draftId) {
                     resolvedDraftId = res.draftId
-                    setDraftId(res.draftId)
                 }
                 resolvedFormat = res.format ?? null
-                setBookRef(res.draftId ?? res.name)
-                setBookName(res.name)
-                handleBookFormatChange(resolvedFormat)
-                setCalibrationRef(null)
-                setCalibrationMeta(null)
-                dropVersionRef.current += 1
-                setExternalBook({
+                setBook({
+                    ref: res.draftId ?? res.name,
                     name: res.name,
                     format: resolvedFormat,
-                    version: dropVersionRef.current,
+                    draftId: resolvedDraftId,
                 })
                 assigned.push(`book (${res.name})`)
             } catch (err) {
@@ -269,16 +217,10 @@ export function FullRun() {
             setUploadingCalibration(true)
             try {
                 const res = await uploadArtifact("calibration", calibrationFile, resolvedDraftId)
-                if (res.draftId) {
-                    setDraftId(res.draftId)
-                }
-                setCalibrationRef(res.draftId ?? res.name)
-                setCalibrationMeta(null)
-                dropVersionRef.current += 1
-                setExternalCalibration({
+                setCalibration({
+                    ref: res.draftId ?? res.name,
                     name: res.name,
-                    format: res.format ?? null,
-                    version: dropVersionRef.current,
+                    draftId: res.draftId ?? resolvedDraftId,
                 })
                 assigned.push(`calibration (${res.name})`)
             } catch (err) {
@@ -299,23 +241,26 @@ export function FullRun() {
     }
 
     async function handleExtract() {
-        if (!bookRef || !clippingsRef || !templateRef) {
+        if (!draft.bookRef || !clippingsRef || !templateRef) {
             return
         }
         setSubmitting(true)
         setError(null)
         try {
             setLastUsedTemplate("template", templateRef)
-            await executeFull({
-                bookRef,
-                calibrationRef: isKindleBinary ? undefined : (calibrationRef ?? undefined),
+            const res = await executeFull({
+                bookRef: draft.bookRef,
+                calibrationRef: isKindleBinary ? undefined : (draft.calibrationRef ?? undefined),
                 clippingsRef,
                 templateRef,
                 title: title.trim() ? title.trim() : undefined,
                 debugMode,
                 overwriteFyodorTemplate,
             })
-            navigate("/library")
+            clearDraft()
+            navigate(`/library/${encodeURIComponent(res.runName)}`, {
+                state: { justCompleted: "full" },
+            })
         } catch (e) {
             setError(e instanceof Error ? e.message : "Run failed")
         } finally {
@@ -332,43 +277,56 @@ export function FullRun() {
             onDrop={handlePageDrop}
             className={`max-w-[800px] mx-auto px-lg py-lg transition-colors rounded-xl ${pageDragActive ? "ring-2 ring-dashed ring-primary bg-secondary-container/20" : ""}`}
         >
-            <div className="flex items-baseline justify-between gap-md mb-lg">
+            <div className="flex flex-wrap items-center justify-between gap-md mb-md">
                 <h2 className="font-headline text-headline-md text-primary">Configure New Full Run</h2>
-                {pageDragActive && (
-                    <span className="font-body text-label-md text-primary bg-secondary-container px-sm py-xs rounded-md">
-                        Drop book &amp; clippings to auto-assign
-                    </span>
-                )}
+                <RunModeSwitcher />
             </div>
+
+            {pageDragActive && (
+                <div className="mb-md font-body text-label-md text-primary bg-secondary-container px-md py-xs rounded-lg">
+                    Drop book (.epub, .azw3, .mobi) and My Clippings.txt to auto-assign
+                </div>
+            )}
+
+            {error && (
+                <ErrorBanner
+                    title="Full run error"
+                    message={error}
+                    onDismiss={() => setError(null)}
+                    className="mb-md"
+                />
+            )}
 
             <RunStep step={1} label="Select Book">
                 <ArtifactField
                     type="book"
-                    draftId={draftId}
-                    onDraftIdResolved={setDraftId}
-                    onRefChange={handleBookRefChange}
-                    onFormatChange={handleBookFormatChange}
-                    onNameChange={setBookName}
+                    draftId={draft.draftId}
+                    selectedName={draft.bookName}
+                    selectedFormat={draft.bookFormat}
+                    onSelected={(sel) => {
+                        setError(null)
+                        setBook(sel)
+                    }}
+                    onClear={() => setBook({ ref: null, name: null, format: null })}
                     hint="Drag & drop a book (.epub, .azw3, .mobi) — or drop book + My Clippings.txt together"
-                    externalSelection={externalBook}
                     uploadingExternal={uploadingBook}
                 />
             </RunStep>
 
             <RunStep step={2} label="Calibration File (Optional)">
                 <CalibrationStepField
-                    bookRef={bookRef}
-                    bookName={bookName}
-                    bookFormat={bookFormat}
-                    draftId={draftId}
-                    calibrationRef={calibrationRef}
-                    calibrationMeta={calibrationMeta}
-                    externalSelection={externalCalibration}
+                    bookRef={draft.bookRef}
+                    bookName={draft.bookName}
+                    bookFormat={draft.bookFormat}
+                    draftId={draft.draftId}
+                    calibrationRef={draft.calibrationRef}
+                    calibrationName={draft.calibrationName}
+                    calibrationMeta={draft.calibrationMeta}
                     uploadingExternal={uploadingCalibration}
                     onDraftIdResolved={setDraftId}
-                    onCalibrationRefChange={handleCalibrationRefManualChange}
+                    onCalibrationSelected={(sel) => setCalibration(sel)}
                     onCalibrationApplied={handleCalibrationApplied}
-                    onCalibrationCleared={handleCalibrationCleared}
+                    onCalibrationCleared={() => setCalibration({ ref: null, name: null, meta: null })}
                 />
             </RunStep>
 
@@ -439,7 +397,6 @@ export function FullRun() {
                 {submitting ? "Extracting…" : "Extract"}
             </button>
 
-            {error && <p className="font-body text-body-md text-error mt-md">{error}</p>}
             {toastMessage && <Toast message={toastMessage} onDismiss={() => setToastMessage(null)} />}
         </main>
     )

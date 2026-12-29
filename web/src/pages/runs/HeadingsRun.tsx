@@ -1,86 +1,64 @@
 import { useState } from "react"
-import { useLocation, useNavigate } from "react-router-dom"
+import { useNavigate } from "react-router-dom"
+import { RunModeSwitcher } from "../../components/run-form/RunModeSwitcher"
 import { RunStep } from "../../components/run-form/RunStep"
-import { ArtifactField, type ExternalArtifactSelection } from "../../components/run-form/ArtifactField"
-import { CalibrationStepField, type CalibrationMeta } from "../../components/run-form/CalibrationStepField"
+import { ArtifactField } from "../../components/run-form/ArtifactField"
+import { CalibrationStepField } from "../../components/run-form/CalibrationStepField"
 import { TemplateSelector } from "../../components/run-form/TemplateSelector"
 import { AdvancedOptions } from "../../components/run-form/AdvancedOptions"
 import { ToggleSwitch } from "../../components/run-form/ToggleSwitch"
+import { ErrorBanner } from "../../components/ErrorBanner"
 import { Toast } from "../../components/Toast"
+import { useRunDraft } from "../../hooks/useRunDraft"
 import { executeHeadings } from "../../api/execute"
 import type { ApplyCalibrationResponse } from "../../dto/files"
-import type { RunPrefillState } from "./FullRun"
 import { setLastUsedTemplate } from "../../utils/templatePreferences"
 
 export function HeadingsRun() {
     const navigate = useNavigate()
-    const location = useLocation()
-    const prefill = (location.state as RunPrefillState | null) ?? null
+    const { draft, setDraftId, setBook, setCalibration, clearDraft } = useRunDraft()
 
-    const [draftId, setDraftId] = useState<string | null>(prefill?.draftId ?? null)
-    const [bookRef, setBookRef] = useState<string | null>(prefill?.bookRef ?? null)
-    const [bookName, setBookName] = useState<string | null>(prefill?.bookName ?? null)
-    const [bookFormat, setBookFormat] = useState<string | null>(prefill?.bookFormat ?? null)
-    const [calibrationRef, setCalibrationRef] = useState<string | null>(prefill?.calibrationRef ?? null)
-    const [calibrationMeta, setCalibrationMeta] = useState<CalibrationMeta | null>(prefill?.calibrationMeta ?? null)
     const [headingsTemplateRef, setHeadingsTemplateRef] = useState<string | null>(null)
     const [debugMode, setDebugMode] = useState(false)
     const [submitting, setSubmitting] = useState(false)
     const [error, setError] = useState<string | null>(null)
     const [toastMessage, setToastMessage] = useState<string | null>(null)
 
-    const externalBook: ExternalArtifactSelection | null = prefill?.bookName
-        ? { name: prefill.bookName, format: prefill.bookFormat ?? null, version: 1 }
-        : null
-    const externalCalibration: ExternalArtifactSelection | null = prefill?.calibrationRef
-        ? { name: "calibration.txt", format: ".txt", version: 1 }
-        : null
-
-    const isKindleBinary = bookFormat === ".azw3" || bookFormat === ".mobi"
-    const canExtract = Boolean(bookRef && headingsTemplateRef) && !submitting
-
-    function handleBookRefChange(nextRef: string | null) {
-        if (nextRef !== bookRef) {
-            setCalibrationRef(null)
-            setCalibrationMeta(null)
-        }
-        setBookRef(nextRef)
-    }
-
-    function handleBookFormatChange(format: string | null) {
-        setBookFormat(format)
-        if (format === ".azw3" || format === ".mobi") {
-            setCalibrationRef(null)
-            setCalibrationMeta(null)
-        }
-    }
+    const isKindleBinary = draft.bookFormat === ".azw3" || draft.bookFormat === ".mobi"
+    const canExtract = Boolean(draft.bookRef && headingsTemplateRef) && !submitting
 
     function handleCalibrationApplied(result: ApplyCalibrationResponse) {
-        setDraftId(result.draftId)
-        setCalibrationRef(result.draftId)
-        setCalibrationMeta({
-            pointsUsed: result.pointsUsed,
-            rmseLocations: result.rmseLocations,
-            highRmseWarning: result.highRmseWarning,
+        setCalibration({
+            ref: result.draftId,
+            name: result.name,
+            draftId: result.draftId,
+            meta: {
+                pointsUsed: result.pointsUsed,
+                rmseLocations: result.rmseLocations,
+                highRmseWarning: result.highRmseWarning,
+            },
         })
         setToastMessage(`Calibration applied (${result.pointsUsed} locations)`)
     }
 
     async function handleExtract() {
-        if (!bookRef || !headingsTemplateRef) {
+        if (!draft.bookRef || !headingsTemplateRef) {
             return
         }
         setSubmitting(true)
         setError(null)
         try {
             setLastUsedTemplate("headingsTemplate", headingsTemplateRef)
-            await executeHeadings({
-                bookRef,
-                calibrationRef: isKindleBinary ? undefined : (calibrationRef ?? undefined),
+            const res = await executeHeadings({
+                bookRef: draft.bookRef,
+                calibrationRef: isKindleBinary ? undefined : (draft.calibrationRef ?? undefined),
                 headingsTemplateRef,
                 debugMode,
             })
-            navigate("/library")
+            clearDraft()
+            navigate(`/library/${encodeURIComponent(res.runName)}`, {
+                state: { justCompleted: "headings" },
+            })
         } catch (e) {
             setError(e instanceof Error ? e.message : "Run failed")
         } finally {
@@ -90,39 +68,47 @@ export function HeadingsRun() {
 
     return (
         <main className="max-w-[800px] mx-auto px-lg py-lg">
-            <h2 className="font-headline text-headline-md text-primary mb-lg">Configure New Headings Only Run</h2>
+            <div className="flex flex-wrap items-center justify-between gap-md mb-md">
+                <h2 className="font-headline text-headline-md text-primary">Configure New Headings Only Run</h2>
+                <RunModeSwitcher />
+            </div>
+
+            {error && (
+                <ErrorBanner
+                    title="Headings run error"
+                    message={error}
+                    onDismiss={() => setError(null)}
+                    className="mb-md"
+                />
+            )}
 
             <RunStep step={1} label="Select Book">
                 <ArtifactField
                     type="book"
-                    draftId={draftId}
-                    onDraftIdResolved={setDraftId}
-                    onRefChange={handleBookRefChange}
-                    onFormatChange={handleBookFormatChange}
-                    onNameChange={setBookName}
-                    externalSelection={externalBook}
+                    draftId={draft.draftId}
+                    selectedName={draft.bookName}
+                    selectedFormat={draft.bookFormat}
+                    onSelected={(sel) => {
+                        setError(null)
+                        setBook(sel)
+                    }}
+                    onClear={() => setBook({ ref: null, name: null, format: null })}
                 />
             </RunStep>
 
             <RunStep step={2} label="Calibration File (Optional)">
                 <CalibrationStepField
-                    bookRef={bookRef}
-                    bookName={bookName}
-                    bookFormat={bookFormat}
-                    draftId={draftId}
-                    calibrationRef={calibrationRef}
-                    calibrationMeta={calibrationMeta}
-                    externalSelection={externalCalibration}
+                    bookRef={draft.bookRef}
+                    bookName={draft.bookName}
+                    bookFormat={draft.bookFormat}
+                    draftId={draft.draftId}
+                    calibrationRef={draft.calibrationRef}
+                    calibrationName={draft.calibrationName}
+                    calibrationMeta={draft.calibrationMeta}
                     onDraftIdResolved={setDraftId}
-                    onCalibrationRefChange={(ref) => {
-                        setCalibrationRef(ref)
-                        setCalibrationMeta(null)
-                    }}
+                    onCalibrationSelected={(sel) => setCalibration(sel)}
                     onCalibrationApplied={handleCalibrationApplied}
-                    onCalibrationCleared={() => {
-                        setCalibrationRef(null)
-                        setCalibrationMeta(null)
-                    }}
+                    onCalibrationCleared={() => setCalibration({ ref: null, name: null, meta: null })}
                 />
             </RunStep>
 
@@ -154,7 +140,6 @@ export function HeadingsRun() {
                 {submitting ? "Extracting…" : "Extract"}
             </button>
 
-            {error && <p className="font-body text-body-md text-error mt-md">{error}</p>}
             {toastMessage && <Toast message={toastMessage} onDismiss={() => setToastMessage(null)} />}
         </main>
     )

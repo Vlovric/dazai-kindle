@@ -7,6 +7,7 @@ import {
     uploadArtifact,
 } from "../../api/files"
 import type { ApplyCalibrationResponse, TocHeading } from "../../dto/files"
+import { ErrorBanner } from "../ErrorBanner"
 import { saveFile } from "../../utils/saveFile"
 
 function collectEntries(values: Record<string, string>): Record<string, number> {
@@ -267,9 +268,12 @@ export function CalibrationEditor({
             )}
 
             {error && (
-                <div className="mb-sm bg-error-container text-on-error-container rounded-lg px-md py-sm font-body text-label-md">
-                    {error}
-                </div>
+                <ErrorBanner
+                    title="Calibration error"
+                    message={error}
+                    onDismiss={() => setError(null)}
+                    className="mb-sm"
+                />
             )}
 
             {statusNote && (

@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type DragEvent } from "react"
 import { listFiles, uploadArtifact } from "../../api/files"
+import { ErrorBanner } from "../ErrorBanner"
 import {
     getLastUsedTemplate,
     setLastUsedTemplate,
@@ -224,7 +225,14 @@ export function TemplateSelector({
                 </div>
             )}
 
-            {error && <p className="font-body text-label-md text-error mt-sm">{error}</p>}
+            {error && (
+                <ErrorBanner
+                    title="Template error"
+                    message={error}
+                    onDismiss={() => setError(null)}
+                    className="mt-sm"
+                />
+            )}
         </div>
     )
 }
