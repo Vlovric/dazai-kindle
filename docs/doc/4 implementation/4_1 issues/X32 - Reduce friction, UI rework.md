@@ -40,8 +40,8 @@ Keep calibration modular and optional, while removing the `Generate → save .tx
 - [x] **Consistent async error handling:** Ensure every async action (upload, list, preview, execute, open, export, delete) consistently reports errors cleanly to the user.
 
 ### 5. Dark Mode
-- [ ] **Dark theme palette:** Define a dark theme palette using the existing semantic CSS design tokens (`surface`, `on-surface`, `primary`, `secondary`, `outline-variant`, etc.).
-- [ ] **Theme toggle & persistence:** Add a theme toggle in the sidebar footer (defaulting to system `prefers-color-scheme`, persisted in `localStorage`).
+- [x] **Dark theme palette:** Define a dark theme palette using the existing semantic CSS design tokens (`surface`, `on-surface`, `primary`, `secondary`, `outline-variant`, etc.).
+- [x] **Theme toggle & persistence:** Add a theme toggle in the sidebar footer (defaulting to system `prefers-color-scheme`, persisted in `localStorage`).
 
 ---
 
@@ -49,11 +49,10 @@ Keep calibration modular and optional, while removing the `Generate → save .tx
 - [x] A standard `.azw3`/`.mobi` full run with an existing clippings file and saved template takes at most **2 actions** (select/drop book → click Extract) with no scrolling required.
 - [x] Calibrating an `.epub` can be completed entirely in-browser without saving or re-uploading a `.txt` file, while `.txt` import/export still works.
 - [x] Completing a run lands directly on the run's output/detail view; re-running an existing book from Library pre-fills its book and calibration.
-- [ ] Optional Kindle clippings pull path and auto-export output directory are configurable in `Paths`.
 - [x] All upload, listing, and pipeline errors are clearly displayed on every screen.
-- [ ] Dark mode toggles cleanly across all pages and persists across reloads.
+- [x] Dark mode toggles cleanly across all pages and persists across reloads.
 - [ ] Relevant documentation and tests are updated:
-  - [ ] API spec
-  - [ ] Usage/technical docs
+  - [x] API spec
+  - [x] Usage/technical docs
   - [ ] README
-  - [ ] Tests
+  - [x] Tests

@@ -31,7 +31,7 @@ export function CalibrationDrawer({
 
     return (
         <div
-            className="fixed inset-0 z-50 flex justify-end bg-inverse-surface/40"
+            className="fixed inset-0 z-50 flex justify-end bg-scrim/50"
             onClick={onClose}
             role="dialog"
             aria-modal="true"

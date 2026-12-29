@@ -194,3 +194,7 @@ Uploaded or in-browser-applied run artifacts (`book.*`, `calibration.txt`) are s
   - `web/src/api/client.ts` throws a typed `ApiError(message, status)` (including network-unreachable status `0`) so screens cleanly distinguish expected `404` empty states (e.g. no clippings file uploaded yet) from real server/network failures.
   - `PipelineExecutionException` strips CLI `[DazaiKindle] ❌` prefixes before returning structured `{ message }` error payloads.
   - `ErrorBanner` (`role="alert"`) renders prominent, dismissible structured error banners consistently across every screen and async action (upload, list, preview, execute, copy, open, export, delete, path update).
+- **Dark Mode (`web/src/index.css`, `web/index.html`, `useTheme.ts`, `Sidebar.tsx`)**:
+  - Semantic CSS custom properties defined under `@theme` (light) are overridden under `:root.dark` (with `color-scheme: dark`, plus dedicated `--color-scrim` and `--color-control-thumb` tokens) so all pages and components theme automatically without hardcoded colors.
+  - A tiny inline bootstrap script in `web/index.html` applies `class="dark"` on `<html>` before first paint using `localStorage` (`dazaikindle.theme`) with fallback to `prefers-color-scheme: dark` to prevent theme flash on reload.
+  - `useTheme` keeps `<html>` synced, listens for OS theme changes when no manual override is saved, and exposes a toggle rendered in the `Sidebar` footer.

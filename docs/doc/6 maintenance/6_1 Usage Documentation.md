@@ -417,3 +417,7 @@ For `.epub` books, you can calibrate entirely in the browser without downloading
 ### Error Reporting
 
 All screens and async actions (file uploads, library/template listing, template previews, pipeline runs, opening folders, exporting, deleting, and updating filesystem paths) display prominent, dismissible error banners detailing the exact server or pipeline failure cause (such as DRM-encrypted books, invalid template naming/syntax, missing files, or Fyodor mismatches).
+
+### Dark Mode
+
+Use the **Dark mode / Light mode** toggle in the sidebar footer to switch themes across all pages. By default the Web UI follows your operating system's `prefers-color-scheme` setting; toggling manually persists your choice across reloads in `localStorage`.
