@@ -20,7 +20,7 @@ import io.github.vlovric.dazaikindle.toc.LocationResolver;
 public class FitCalibrationStep implements PipelineStep {
 
     /** Warn when RMSE exceeds this many locations — empirically, above ~5 the grouping becomes noticeably wrong. */
-    private static final double RMSE_WARNING_THRESHOLD = 5.0;
+    public static final double RMSE_WARNING_THRESHOLD = 5.0;
 
     private final AppArgs args;
 

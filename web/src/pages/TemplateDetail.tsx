@@ -2,6 +2,7 @@ import { useEffect, useState } from "react"
 import { Link, useNavigate, useParams } from "react-router-dom"
 import { deleteTemplates, exportTemplates, getTemplate, previewTemplate } from "../api/templates"
 import { ConfirmDialog } from "../components/ConfirmDialog"
+import { ErrorBanner } from "../components/ErrorBanner"
 import { saveFile } from "../utils/saveFile"
 
 export function TemplateDetail() {
@@ -103,7 +104,14 @@ export function TemplateDetail() {
     if (loadError || content === null) {
         return (
             <main className="max-w-[1280px] mx-auto px-lg py-xl">
-                <p className="font-body text-body-md text-error">Failed to load template: {loadError}</p>
+                <Link to="/templates" className="font-body text-label-md text-secondary hover:text-primary transition-colors">
+                    &larr; Back to Templates
+                </Link>
+                <ErrorBanner
+                    title="Failed to load template"
+                    message={loadError ?? "Template not found"}
+                    className="mt-md"
+                />
             </main>
         )
     }
@@ -136,7 +144,14 @@ export function TemplateDetail() {
                 </div>
             </div>
 
-            {actionError && <p className="font-body text-label-md text-error mb-md">{actionError}</p>}
+            {actionError && (
+                <ErrorBanner
+                    title="Action failed"
+                    message={actionError}
+                    onDismiss={() => setActionError(null)}
+                    className="mb-md"
+                />
+            )}
 
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-md">
                 <div>
@@ -148,8 +163,11 @@ export function TemplateDetail() {
                 <div>
                     <h3 className="font-body text-label-md text-secondary mb-sm">Template render</h3>
                     {renderError ? (
-                        <div className="border border-error rounded-lg p-md h-[600px] overflow-auto">
-                            <p className="font-body text-label-md text-error">{renderError}</p>
+                        <div className="bg-surface-container-lowest border border-outline-variant rounded-lg p-md h-[600px] overflow-auto">
+                            <ErrorBanner
+                                title="Template preview failed"
+                                message={renderError}
+                            />
                         </div>
                     ) : (
                         <pre className="font-mono text-label-sm text-on-surface bg-surface-container-lowest border border-outline-variant rounded-lg p-md whitespace-pre-wrap break-words h-[600px] overflow-auto">

@@ -1,6 +1,7 @@
 import { useState } from "react"
 import { usePaths } from "../hooks/usePaths"
 import { PathRow } from "../components/PathRow"
+import { ErrorBanner } from "../components/ErrorBanner"
 import { updatePath } from "../api/paths"
 import { Toast } from "../components/Toast"
 
@@ -23,7 +24,7 @@ export function Paths() {
         <main className="max-w-[1280px] mx-auto px-lg py-xl">
             <h2 className="font-headline text-headline-md text-primary mb-lg">Locations On Filesystem</h2>
             {loading && <p className="font-body text-body-md text-secondary">Loading…</p>}
-            {error && <p className="font-body text-body-md text-error">Failed to load paths: {error}</p>}
+            {error && <ErrorBanner title="Failed to load paths" message={error} className="mb-lg" />}
             {paths && paths.map((p) => (
                 <PathRow
                     key={p.name}

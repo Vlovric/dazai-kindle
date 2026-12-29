@@ -3,7 +3,10 @@ package io.github.vlovric.dazaikindle.pipeline.steps;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
 
 import io.github.vlovric.dazaikindle.models.TocEntry;
 import io.github.vlovric.dazaikindle.AppArgs;
@@ -49,16 +52,26 @@ public class PrintCalibrationTemplateStep implements PipelineStep {
     }
 
     /**
-     * Builds the calibration file content from TOC entries. Entries are indented by level and
-     * separated by blank lines on level changes so the file is easy to scan and fill in by hand.
+     * Builds the calibration file content from TOC entries with blank location fields.
      * Package-private so tests can assert the output format directly.
      */
     static String buildCalibrationTemplate(List<TocEntry> tocEntries) {
+        return buildCalibrationTemplate(tocEntries, Map.of());
+    }
+
+    /**
+     * Builds the calibration file content from TOC entries, optionally pre-filling known
+     * Kindle locations by heading title. Entries are indented by level and separated by
+     * blank lines on level changes so the file is easy to scan and edit.
+     */
+    public static String buildCalibrationTemplate(List<TocEntry> tocEntries, Map<String, Integer> locations) {
         StringBuilder sb = new StringBuilder();
         sb.append("# DazaiKindle calibration template\n");
         sb.append("# Fill in at least 2 locations, keep the rest blank.\n");
         sb.append("# Format: Title - 123\n\n");
 
+        Map<String, Integer> filled = locations == null ? Map.of() : locations;
+        Set<String> emitted = new HashSet<>();
         int prevLevel = -1;
         boolean first = true;
         for (TocEntry e : tocEntries) {
@@ -67,7 +80,13 @@ public class PrintCalibrationTemplateStep implements PipelineStep {
                 sb.append("\n");
             }
             String indent = "  ".repeat(Math.max(0, level - 1));
-            sb.append(indent).append(e.title()).append(" - \n");
+            Integer loc = emitted.contains(e.title()) ? null : filled.get(e.title());
+            if (loc != null && loc > 0) {
+                sb.append(indent).append(e.title()).append(" - ").append(loc).append("\n");
+                emitted.add(e.title());
+            } else {
+                sb.append(indent).append(e.title()).append(" - \n");
+            }
             prevLevel = level;
             first = false;
         }

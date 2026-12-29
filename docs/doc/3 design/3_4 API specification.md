@@ -652,16 +652,150 @@
 | **Data:**     | —                       |
 
 - - -
+## GET /files/book/headings
+
+> **Implementation note (32 - Reduce friction, UI rework):** parses the book's
+> Table of Contents via `core` (`EpubLoader` + `TocParserResolver`, or
+> `MobiBookParser` for `.azw3`/`.mobi`) to power the in-browser EPUB calibration
+> editor. Unlike `POST /execute/generate`, this is a pure read and **never**
+> deletes the book's active draft folder.
+
+| **Purpose:**          | Parsing and returning TOC headings for a book |
+| --------------------- | --------------------------------------------- |
+| **Authentication:**   | `PUBLIC`                                      |
+| **Request payload:**  | `?bookRef=` (draftId or completed run title)  |
+| **Response payload:** | Book title and list of TOC headings           |
+
+### Success response
+
+| **Code:** | 200                                                            |
+| --------- | -------------------------------------------------------------- |
+| **Data:** | `{ bookTitle: string \| null, headings: [{ title, level }] }`  |
+
+### Error response
+
+| **Scenario:** | Missing or blank `bookRef` |
+| ------------- | -------------------------- |
+| **Code:**     | 400                        |
+| **Data:**     | —                          |
+
+| **Scenario:** | Book reference not found |
+| ------------- | ------------------------ |
+| **Code:**     | 404                      |
+| **Data:**     | —                        |
+
+- - -
+## POST /files/calibration/apply
+
+> **Implementation note (32 - Reduce friction, UI rework):** validates and fits
+> user-entered Kindle locations on the backend via `core`'s `CalibrationFitter`
+> (for EPUBs), formats `calibration.txt` via `PrintCalibrationTemplateStep`, and
+> writes `calibration.txt` directly into the active draft folder (`draftId`, or
+> a newly created draft when `bookRef` refers to an existing Library book). Once
+> `/execute/full` or `/execute/headings` runs, `RunRepository.finalize()` moves
+> `calibration.txt` into the finalized run folder on disk.
+
+| **Purpose:**          | Validating and saving an in-browser calibration into the active draft run |
+| --------------------- | ------------------------------------------------------------------------- |
+| **Authentication:**   | `PUBLIC`                                                                  |
+| **Request payload:**  | `{ bookRef, draftId?, entries: { [headingTitle]: number } }`              |
+| **Response payload:** | Stored calibration file reference plus fit summary                        |
+
+### Success response
+
+| **Code:** | 201                                                                                         |
+| --------- | ------------------------------------------------------------------------------------------- |
+| **Data:** | `{ name, lastModified, draftId, format, pointsUsed, rmseLocations, highRmseWarning }`       |
+
+### Error response
+
+| **Scenario:** | Missing `bookRef`, fewer than 2 valid entries, non-positive location, or fit error (zero variance, non-positive slope) |
+| ------------- | ---------------------------------------------------------------------------------------------------------------------- |
+| **Code:**     | 400                                                                                                                    |
+| **Data:**     | Error message                                                                                                          |
+
+| **Scenario:** | Book or draft reference not found |
+| ------------- | --------------------------------- |
+| **Code:**     | 404                               |
+| **Data:**     | —                                 |
+
+- - -
+## POST /files/calibration/download
+
+> **Implementation note (32 - Reduce friction, UI rework):** formats a
+> `calibration.txt` file via `PrintCalibrationTemplateStep` (blank template when
+> `entries` is empty/omitted, or pre-filled with entered locations) and streams
+> it as a download without deleting the book's draft folder.
+
+| **Purpose:**          | Downloading a blank or filled `calibration.txt` without deleting the active draft |
+| --------------------- | --------------------------------------------------------------------------------- |
+| **Authentication:**   | `PUBLIC`                                                                          |
+| **Request payload:**  | `{ bookRef, entries?: { [headingTitle]: number } }`                               |
+| **Response payload:** | `text/plain` file download                                                        |
+
+### Success response
+
+| **Code:** | 200                                               |
+| --------- | ------------------------------------------------- |
+| **Data:** | File download (`Content-Disposition: attachment`) |
+
+### Error response
+
+| **Scenario:** | Missing `bookRef` or non-positive location |
+| ------------- | ------------------------------------------ |
+| **Code:**     | 400                                        |
+| **Data:**     | —                                          |
+
+| **Scenario:** | Book reference not found |
+| ------------- | ------------------------ |
+| **Code:**     | 404                      |
+| **Data:**     | —                        |
+
+- - -
+## GET /files/calibration/entries
+
+> **Implementation note (32 - Reduce friction, UI rework):** parses an existing
+> stored `calibration.txt` (from an active draft or completed run) via `core`'s
+> `CalibrationFitter.parseCalibrationFile(...)` so the in-browser editor can
+> pre-populate existing points without duplicating parsing logic in the frontend.
+
+| **Purpose:**          | Parsing and returning entries from a stored calibration file |
+| --------------------- | ------------------------------------------------------------ |
+| **Authentication:**   | `PUBLIC`                                                     |
+| **Request payload:**  | `?calibrationRef=` (draftId or completed run title)          |
+| **Response payload:** | Map of heading title to Kindle location                      |
+
+### Success response
+
+| **Code:** | 200                                        |
+| --------- | ------------------------------------------ |
+| **Data:** | `{ entries: { [headingTitle]: number } }`  |
+
+### Error response
+
+| **Scenario:** | Missing `calibrationRef` or invalid calibration file |
+| ------------- | ---------------------------------------------------- |
+| **Code:**     | 400                                                  |
+| **Data:**     | —                                                    |
+
+| **Scenario:** | Calibration reference not found |
+| ------------- | ------------------------------- |
+| **Code:**     | 404                             |
+| **Data:**     | —                               |
+
+- - -
 # execute
 
-> **Implementation note (25 - Full run, 26 - Calibration run, 27 - Headings run):**
+> **Implementation note (25 - Full run, 26 - Calibration run, 27 - Headings run, 32 - Reduce friction, UI rework):**
 > `POST /execute/full`, `POST /execute/generate`, and `POST /execute/headings` are
 > all implemented, and all three run **synchronously** — the request blocks until
-> the pipeline finishes, then returns its result directly (202 + `{ runId }` for
+> the pipeline finishes, then returns its result directly (202 + `{ runId, runName }` for
 > full/headings, 200 + file download for generate). `GET /execute/{runId}/logs`
 > (SSE log streaming) is not implemented yet; the `runId` in the full/headings
 > response is already forward-compatible with it though (see below), so wiring up
-> async execution + SSE later shouldn't need another contract change.
+> async execution + SSE later shouldn't need another contract change. `runName` is
+> the exact finalized sanitized Library folder name so the client can navigate
+> directly to `/library/:name` without duplicating title sanitization.
 
 ## POST /execute/full
 
@@ -698,9 +832,9 @@
 
 ### Success response
 
-| **Code:** | 202         |
-| --------- | ----------- |
-| **Data:** | `{ runId }` |
+| **Code:** | 202                  |
+| --------- | -------------------- |
+| **Data:** | `{ runId, runName }` |
 
 ### Error response
 
@@ -796,9 +930,9 @@
 
 ### Success response
 
-| **Code:** | 202         |
-| --------- | ----------- |
-| **Data:** | `{ runId }` |
+| **Code:** | 202                  |
+| --------- | -------------------- |
+| **Data:** | `{ runId, runName }` |
 
 ### Error response
 

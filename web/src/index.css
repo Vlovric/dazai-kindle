@@ -57,6 +57,8 @@
   --color-background: #f8f9ff;
   --color-on-background: #0d1c2f;
   --color-surface-variant: #d5e3fd;
+  --color-scrim: #0d1c2f;
+  --color-control-thumb: #ffffff;
 
   /* Typography */
   --font-headline: "Source Serif 4", serif;
@@ -115,6 +117,61 @@
   --spacing-margin-mobile: 16px;
   --spacing-margin-desktop: 48px;
   --spacing-max-width-content: 1280px;
+}
+
+:root.dark {
+  color-scheme: dark;
+  --color-surface: #0e141c;
+  --color-surface-dim: #0a0f16;
+  --color-surface-bright: #242f3d;
+  --color-surface-container-lowest: #141c27;
+  --color-surface-container-low: #182230;
+  --color-surface-container: #1d2838;
+  --color-surface-container-high: #233044;
+  --color-surface-container-highest: #2b3a50;
+  --color-on-surface: #e4ecf5;
+  --color-on-surface-variant: #b8c4d2;
+  --color-inverse-surface: #e4ecf5;
+  --color-inverse-on-surface: #141c27;
+  --color-outline: #6d7d90;
+  --color-outline-variant: #2b394c;
+  --color-surface-tint: #98c4dc;
+  --color-primary: #98c4dc;
+  --color-on-primary: #041e2b;
+  --color-primary-container: #1d3c4e;
+  --color-on-primary-container: #c7e7fc;
+  --color-inverse-primary: #002434;
+  --color-secondary: #9cb0c9;
+  --color-on-secondary: #0c1b2c;
+  --color-secondary-container: #1f3347;
+  --color-on-secondary-container: #d2e4f8;
+  --color-tertiary: #c4c7c9;
+  --color-on-tertiary: #191c1e;
+  --color-tertiary-container: #343739;
+  --color-on-tertiary-container: #e0e3e5;
+  --color-error: #ffb4ab;
+  --color-on-error: #690005;
+  --color-error-container: #5c1919;
+  --color-on-error-container: #ffdad6;
+  --color-success: #4fb382;
+  --color-on-success: #042114;
+  --color-primary-fixed: #c7e7fc;
+  --color-primary-fixed-dim: #abcbdf;
+  --color-on-primary-fixed: #001e2c;
+  --color-on-primary-fixed-variant: #2c4a5b;
+  --color-secondary-fixed: #d3e4fe;
+  --color-secondary-fixed-dim: #b7c8e1;
+  --color-on-secondary-fixed: #0b1c30;
+  --color-on-secondary-fixed-variant: #38485d;
+  --color-tertiary-fixed: #e0e3e5;
+  --color-tertiary-fixed-dim: #c4c7c9;
+  --color-on-tertiary-fixed: #191c1e;
+  --color-on-tertiary-fixed-variant: #444749;
+  --color-background: #0e141c;
+  --color-on-background: #e4ecf5;
+  --color-surface-variant: #233044;
+  --color-scrim: #02060b;
+  --color-control-thumb: #9cb0c9;
 }
 
 body {

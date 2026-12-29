@@ -1,13 +1,24 @@
 package io.github.vlovric.dazaikindle.files;
 
+import org.springframework.http.ContentDisposition;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.multipart.MultipartFile;
 
+import io.github.vlovric.dazaikindle.execute.dto.CalibrationFileDownload;
+import io.github.vlovric.dazaikindle.files.dto.ApplyCalibrationRequest;
+import io.github.vlovric.dazaikindle.files.dto.ApplyCalibrationResponse;
+import io.github.vlovric.dazaikindle.files.dto.BookHeadingsResponse;
+import io.github.vlovric.dazaikindle.files.dto.CalibrationEntriesResponse;
+import io.github.vlovric.dazaikindle.files.dto.DownloadCalibrationRequest;
 import io.github.vlovric.dazaikindle.files.dto.FileListResponse;
 import io.github.vlovric.dazaikindle.files.dto.FileType;
 import io.github.vlovric.dazaikindle.files.dto.UploadedFileResponse;
@@ -86,5 +97,47 @@ public class FilesController {
         @RequestParam(defaultValue = "0") int page
     ) {
         return filesService.listFiles(FileType.fromQueryParam(type), search, page);
+    }
+
+    @Operation(summary = "Parse and return TOC headings for a book")
+    @ApiResponse(responseCode = "200", description = "Headings parsed")
+    @ApiResponse(responseCode = "400", description = "Missing bookRef")
+    @ApiResponse(responseCode = "404", description = "Book reference not found")
+    @GetMapping("/api/files/book/headings")
+    public BookHeadingsResponse getBookHeadings(@RequestParam String bookRef) {
+        return filesService.getBookHeadings(bookRef);
+    }
+
+    @Operation(summary = "Validate and write an in-browser calibration into the active draft folder")
+    @ApiResponse(responseCode = "201", description = "Calibration applied and stored in draft")
+    @ApiResponse(responseCode = "400", description = "Invalid calibration entries or fit error")
+    @ApiResponse(responseCode = "404", description = "Book reference not found")
+    @PostMapping("/api/files/calibration/apply")
+    @ResponseStatus(HttpStatus.CREATED)
+    public ApplyCalibrationResponse applyCalibration(@RequestBody ApplyCalibrationRequest request) {
+        return filesService.applyCalibration(request);
+    }
+
+    @Operation(summary = "Download a calibration.txt file (blank or filled with entered locations)")
+    @ApiResponse(responseCode = "200", description = "Calibration file generated")
+    @ApiResponse(responseCode = "400", description = "Invalid request")
+    @ApiResponse(responseCode = "404", description = "Book reference not found")
+    @PostMapping("/api/files/calibration/download")
+    public ResponseEntity<byte[]> downloadCalibration(@RequestBody DownloadCalibrationRequest request) {
+        CalibrationFileDownload download = filesService.downloadCalibration(request);
+        return ResponseEntity.ok()
+            .contentType(MediaType.TEXT_PLAIN)
+            .header(HttpHeaders.CONTENT_DISPOSITION,
+                ContentDisposition.attachment().filename(download.filename()).build().toString())
+            .body(download.content());
+    }
+
+    @Operation(summary = "Parse and return entries from a stored calibration file")
+    @ApiResponse(responseCode = "200", description = "Calibration entries parsed")
+    @ApiResponse(responseCode = "400", description = "Invalid calibration file or missing ref")
+    @ApiResponse(responseCode = "404", description = "Calibration reference not found")
+    @GetMapping("/api/files/calibration/entries")
+    public CalibrationEntriesResponse getCalibrationEntries(@RequestParam String calibrationRef) {
+        return filesService.getCalibrationEntries(calibrationRef);
     }
 }

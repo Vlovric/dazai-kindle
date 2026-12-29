@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react"
 import { Modal } from "../Modal"
+import { ErrorBanner } from "../ErrorBanner"
 import { listFiles } from "../../api/files"
 import type { ArtifactType, UploadedFileResponse } from "../../dto/files"
 
@@ -82,7 +83,14 @@ export function LibraryPickerModal({ type, initialSelected, onCancel, onConfirm 
                 placeholder="Search"
                 className="w-full bg-surface border border-outline-variant rounded-lg px-md py-sm text-body-md font-body text-on-surface placeholder:text-secondary focus:outline-none focus:border-primary mb-md"
             />
-            {error && <p className="font-body text-label-md text-error mb-sm">{error}</p>}
+            {error && (
+                <ErrorBanner
+                    title="Failed to load library items"
+                    message={error}
+                    onDismiss={() => setError(null)}
+                    className="mb-sm"
+                />
+            )}
             {!loading && items.length === 0 && (
                 <p className="font-body text-label-md text-secondary">No matching runs found.</p>
             )}

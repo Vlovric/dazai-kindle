@@ -8,7 +8,7 @@ export function Modal({ title, onClose, children, footer }: {
 }) {
     return (
         <div
-            className="fixed inset-0 z-50 flex items-center justify-center bg-inverse-surface/40 px-md"
+            className="fixed inset-0 z-50 flex items-center justify-center bg-scrim/50 px-md"
             onClick={onClose}
         >
             <div

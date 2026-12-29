@@ -2,6 +2,7 @@ import { Routes, Route } from 'react-router-dom'
 import { Sidebar } from './components/Sidebar'
 import { TopBar } from './components/TopBar'
 import { TopBarProvider } from './context/TopBarContext'
+import { RunDraftProvider } from './context/RunDraftContext'
 import { Dashboard } from './pages/Dashboard'
 import { Library } from './pages/Library'
 import { BookDetail } from './pages/BookDetail'
@@ -16,7 +17,8 @@ import { HeadingsRun } from './pages/runs/HeadingsRun'
 function App() {
   return (
     <TopBarProvider>
-      <div className="min-h-screen">
+      <RunDraftProvider>
+        <div className="min-h-screen">
         <Sidebar />
         <div className="ml-64">
           <TopBar />
@@ -32,8 +34,9 @@ function App() {
             <Route path="/templates/:name" element={<TemplateDetail />} />
             <Route path="/paths" element={<Paths />} />
           </Routes>
+          </div>
         </div>
-      </div>
+      </RunDraftProvider>
     </TopBarProvider>
   )
 }
