@@ -2,6 +2,7 @@ package io.github.vlovric.dazaikindle.fyodor;
 
 import com.fasterxml.jackson.databind.DeserializationFeature;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import io.github.vlovric.dazaikindle.ClippingOrderer;
 import io.github.vlovric.dazaikindle.models.Clipping;
 
 import java.io.BufferedReader;
@@ -100,8 +101,7 @@ public class FyodorClippingsParser {
             }
 
             String selectedBook = readBookTitle(selected);
-            List<Clipping> clippings = parseOutputFile(selected, titleFilter);
-            clippings.sort(Comparator.comparingInt(c -> c.location() == null ? 0 : c.location()));
+            List<Clipping> clippings = ClippingOrderer.order(parseOutputFile(selected, titleFilter));
 
             return new FyodorParseResult(clippings, outputDir, selected, selectedBook, fyodorStdout, outputFiles);
         } finally {

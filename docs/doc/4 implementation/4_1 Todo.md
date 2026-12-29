@@ -1,10 +1,8 @@
 # 1. Tasks
 # Working on
-
 # 1.1. High prio
 - [[32 - Reduce friction, UI rework]]
 - [[37 - Home page last run]]
-- [[33 - Wrong note on highlight bug]]
 # 1.2. Medium prio
 - [[34 - Docker deployment]]
 - [[35 - Desktop app deployment]]

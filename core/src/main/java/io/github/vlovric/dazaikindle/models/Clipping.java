@@ -40,6 +40,54 @@ public record Clipping(
     }
 
     /**
+     * Extracts the end integer from the raw location string (e.g. "18-22" -> 22, "1006" -> 1006).
+     *
+     * @return the ending location as an Integer, or null if unparseable
+     */
+    public Integer endLocation() {
+        Integer start = location();
+        if (start == null) {
+            return null;
+        }
+        String[] parts = rawLocation.split("-");
+        if (parts.length >= 2) {
+            try {
+                int end = Integer.parseInt(parts[1].trim());
+                return Math.max(start, end);
+            } catch (NumberFormatException e) {
+                return start;
+            }
+        }
+        return start;
+    }
+
+    /**
+     * Checks whether this clipping's location span {@code [location(), endLocation()]}
+     * covers the given location (inclusive).
+     */
+    public boolean coversLocation(int targetLocation) {
+        Integer start = location();
+        Integer end = endLocation();
+        return start != null && end != null && start <= targetLocation && targetLocation <= end;
+    }
+
+    /**
+     * Extracts the creation timestamp portion from {@link #date()} (the segment after the
+     * last {@code '|'} in Kindle's descriptor line, e.g. {@code "Added on Saturday, June 13, 2026 3:08:54 PM"}),
+     * so a Note and Highlight created together can be compared directly despite differing prefixes.
+     *
+     * @return the trimmed timestamp portion, or null if {@link #date()} is null or blank
+     */
+    public String addedTimestamp() {
+        if (date == null || date.isBlank()) {
+            return null;
+        }
+        int pipe = date.lastIndexOf('|');
+        String segment = (pipe >= 0 ? date.substring(pipe + 1) : date).trim();
+        return segment.isEmpty() ? null : segment;
+    }
+
+    /**
      * Checks if this clipping represents a highlight.
      *
      * @return true if the clipping is a highlight

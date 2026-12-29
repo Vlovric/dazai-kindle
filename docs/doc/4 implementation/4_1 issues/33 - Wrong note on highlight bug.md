@@ -1,6 +1,0 @@
-- Formalize abroad in japan example
-	- what's in clippings.txt
-	- what's the locations of all
-	- what locations do correct notes have?
-	- etc....
-- replicate various scenarios of adding notes and see which produce the bug

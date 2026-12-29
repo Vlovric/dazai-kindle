@@ -20,7 +20,9 @@
 
 ## 4. Highlight + Note pairing in templates
 
-- **Template logic:** The example `template.ftl` assumes a note immediately follows a highlight in the same group and uses `skipNext` to pair them. This relies on the **order** of clippings as returned by Fyodor (which preserves reading order). Do not reorder clippings arbitrarily before grouping.
+- **Template logic:** The example `template.ftl` assumes a note immediately follows its owning highlight in the same group and uses `skipNext` to pair them.
+- **Kindle quirk (Issue 33):** Kindle writes a Note *before* its Highlight in `My Clippings.txt`. Sorting only by `Clipping.location()` (range start) fails whenever a Note starts at the exact same location as its Highlight (e.g. Note `1006` + Highlight `1006-1007`, or Note `809` + Highlight `809-809`), leaving the Note before its Highlight so templates drop it or misattribute it to the preceding Highlight.
+- **Solution:** `ClippingOrderer` explicitly matches each Note to the Highlight whose `[location(), endLocation()]` covers it (disambiguating shared boundaries via exact `addedTimestamp()`, file proximity, and `endLocation == noteLoc`), emits each Note immediately after its owning Highlight, and anchors attached Notes to their Highlight's start location in `Grouper` so a pair is never split across a heading boundary. Both `FyodorClippingsParser` and `Grouper` apply `ClippingOrderer`.
 
 ## 5. Empty groups are not dropped
 

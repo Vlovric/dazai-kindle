@@ -34,11 +34,9 @@ public class Grouper {
         // each heading gets ordered by its index in the total order of headings as they are ordered
         Map<Integer, HeadingGroup> groups = makeGroups(headings);
 
-        for (Clipping clipping : clippings) {
-            // Null location implies 0 for grouping purposes
-            int loc = clipping.location() != null ? clipping.location() : 0;
-            int target = findHeadingIndex(loc, headings);
-            groups.get(target).clippings().add(clipping);
+        for (ClippingOrderer.AnchoredClipping anchored : ClippingOrderer.orderWithAnchors(clippings)) {
+            int target = findHeadingIndex(anchored.anchorLocation(), headings);
+            groups.get(target).clippings().add(anchored.clipping());
         }
 
         List<HeadingGroup> result = new ArrayList<>();
