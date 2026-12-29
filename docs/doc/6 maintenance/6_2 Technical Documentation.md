@@ -21,9 +21,10 @@ flowchart TD
     L -->|Yes| M["LocationResolver (uncalibrated)<br>-> byte offsets"]
     M --> N["Fit linear regression:<br>location vs byte offset"]
     N --> O["Calibrated<br>bytesPerLocation & bias"]
-    L -->|No| P["Exit<br>(calibration mandatory)"]
+    L -->|No| P["Default parameters:<br>128 bytes/loc, bias = 0"]
 
-    O --> Q["LocationResolver<br>with fitted parameters"]
+    O --> Q["LocationResolver<br>with fitted/default parameters"]
+    P --> Q
     K --> Q
     Q --> R["List of Heading<br>with resolved Kindle locations"]
 
@@ -82,10 +83,10 @@ flowchart TD
 **Implementation:** `LocationResolver.buildFileOffsets()` sums the raw UTF‑8 byte length of each spine XHTML file in reading order.  
 **Anchor offset:** For headings with an `#anchor`, the resolver scans the raw HTML bytes to find the `id`/`name`/`xml:id` attribute and counts bytes up to the element start.
 
-### 2. Mandatory Calibration
+### 2. Optional Calibration
 
-**Why:** The rule‑of‑thumb `128 bytes/location` is not universal; it varies by device, conversion pipeline, and internal Kindle metadata. Uncalibrated locations can drift by hundreds of locations.  
-**Implementation:** A linear least‑squares fit is performed on user‑provided `(byteOffset, kindleLocation-1)` pairs. The fitted `bytesPerLocation` and `bias` are used for the entire run. Calibration file is read and matched to TOC entries with tolerant normalisation.
+**Why:** The rule‑of‑thumb `128 bytes/location` is not universal; it varies by device, conversion pipeline, and internal Kindle metadata, so uncalibrated locations can drift by hundreds of locations. However, some books have no TOC headings (or fewer than 2 headings) and therefore cannot be calibrated.  
+**Implementation:** When a calibration file is provided, a linear least‑squares fit is performed on user‑provided `(byteOffset, kindleLocation-1)` pairs and the fitted `bytesPerLocation` and `bias` are used for the entire run. When omitted, `FitCalibrationStep` logs a warning and falls back to the default uncalibrated parameters (`128.0` bytes/location, `0.0` bias). Similarly, `ParseTocStep` logs a warning instead of failing when an EPUB has an empty TOC so full runs still succeed (grouping all clippings under `(Before first heading)`), while `--headings-only` still fails when no headings are resolved.
 
 ### 3. Fyodor Integration Without Reinventing Parsing
 
@@ -108,8 +109,8 @@ flowchart TD
 2. **Extract EPUB** – unzip to temp directory (or debug dir).  
 3. **Locate OPF** – parse `META-INF/container.xml` → `rootfile full-path`.  
 4. **Parse manifest & spine** – build map of ID → href, spine item order.  
-5. **Parse TOC** – read `toc.ncx` or `nav.xhtml` → `List<TocEntry>`.  
-6. **Calibration** – for each calibration point, compute raw byte offset using an **uncalibrated** resolver, then fit `location = floor(offset/bpl + bias) + 1`.  
+5. **Parse TOC** – read `toc.ncx` or `nav.xhtml` → `List<TocEntry>` (logs a warning and continues with an empty list if none are found).  
+6. **Calibration (optional)** – if a calibration file is provided, compute raw byte offsets for each calibration point using an **uncalibrated** resolver, then fit `location = floor(offset/bpl + bias) + 1`. If omitted, log a warning and fall back to default `bytesPerLocation = 128.0`, `bias = 0.0`.  
 7. **Resolve headings** – build file offsets, compute byte offset for each TOC entry, convert to location using fitted or default parameters.  
 8. **Run Fyodor** – subprocess writes JSON lines; select best file (by expected title + filter); deserialise to `Clipping` objects.  
 9. **Group** – binary search to assign clippings to headings.  

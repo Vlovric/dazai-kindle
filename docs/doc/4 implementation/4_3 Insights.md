@@ -11,7 +11,7 @@
 ## 2. The “128 bytes per location” rule is not a constant
 
 - **Observed:** For `80,000 Hours`, the implied bytes/location ranged from ~122 to ~134 across the book. For `Thinking in Systems`, it was ~143. Drift can exceed 100 locations.
-- **Lesson:** Never trust hardcoded 128. **Calibration is mandatory** for accurate output. The old JVM system properties are removed.
+- **Lesson:** Calibration is strongly recommended for accurate output, but it is **optional** because some books have no TOC headings (or fewer than 2 headings) and cannot be calibrated. When `--calibrate` is omitted, `FitCalibrationStep` logs a warning and falls back to `LocationResolver.DEFAULT_BYTES_PER_LOCATION` (`128.0`) and `DEFAULT_LOCATION_BIAS` (`0.0`). The old JVM system properties remain removed.
 
 ## 3. Fyodor’s `entry.loc` can be a range (e.g. `"1847-1852"`)
 
@@ -41,11 +41,10 @@
 
 - **Reason:** Different devices, different conversion pipelines, even different firmware versions change the mapping. Persisting calibration would be misleading. The `--calibrate` file is re‑fitted every run.
 
-## 11. `--headings-only` still requires `--calibrate`
+## 11. Calibration is optional in both `--headings-only` and normal runs
 
-- **Pitfall:** The feature spec and an old note in the usage doc implied calibration was optional for `--headings-only`. The `ArgsParser.validate()` only exempts `--print-calibration-template` from the mandatory calibration check — `--headings-only` is **not** exempt.
-- **Why:** The `HeadingsOnlyStep` renders `ctx.resolvedHeadings`, which is produced by `FitCalibrationStep` + `ResolveHeadingsStep`. Both run before `HeadingsOnlyStep` in the pipeline and both require the calibration fit to have been done.
-- **Risk:** A future agent reading the spec may try to "fix" the arg parser by removing the calibrate check for headings-only, which would cause a NullPointerException inside `FitCalibrationStep`.
+- **History:** Calibration used to be mandatory for both `--headings-only` and normal runs (`ArgsParser.validate()` previously threw when `--calibrate` was null, and `FitCalibrationStep` assumed a non-null file).
+- **Current behavior (Issue 30):** `--calibrate` / `calibrationRef` is optional for both modes. When omitted, `FitCalibrationStep` populates `ctx.bytesPerLocation = 128.0` and `ctx.locationBias = 0.0` and logs a warning so `ResolveHeadingsStep` and `HeadingsOnlyStep` continue seamlessly. Similarly, `ParseTocStep` logs a warning and continues with an empty list on books with no TOC headings so full runs still succeed (clippings fall into `(Before first heading)`), while `HeadingsOnlyStep` still throws if `resolvedHeadings` is empty.
 
 ## 12. `Grouper` Javadoc says empty groups are excluded — they are not
 

@@ -8,13 +8,14 @@ import io.github.vlovric.dazaikindle.AppArgs;
 import io.github.vlovric.dazaikindle.pipeline.PipelineContext;
 import io.github.vlovric.dazaikindle.pipeline.PipelineStep;
 import io.github.vlovric.dazaikindle.pipeline.StepResult;
+import io.github.vlovric.dazaikindle.toc.LocationResolver;
 
 /**
- * Reads the user-supplied calibration file, performs a least-squares linear fit between
+ * Reads the optional user-supplied calibration file, performs a least-squares linear fit between
  * byte offsets and Kindle locations, and stores the result in {@link PipelineContext}.
- * The fit coefficients ({@code bytesPerLocation} and {@code locationBias}) are what make
- * location resolution accurate — without calibration, the 128-bytes-per-location default
- * drifts by tens or hundreds of locations across a book (see Agent Insights §2).
+ * When no calibration file is provided, falls back to the default uncalibrated parameters
+ * ({@link LocationResolver#DEFAULT_BYTES_PER_LOCATION} and {@link LocationResolver#DEFAULT_LOCATION_BIAS}),
+ * allowing books without headings (or uncalibrated runs) to proceed.
  */
 public class FitCalibrationStep implements PipelineStep {
 
@@ -29,6 +30,16 @@ public class FitCalibrationStep implements PipelineStep {
 
     @Override
     public StepResult execute(PipelineContext ctx) throws Exception {
+        if (args.calibrate() == null) {
+            ctx.bytesPerLocation = LocationResolver.DEFAULT_BYTES_PER_LOCATION;
+            ctx.locationBias     = LocationResolver.DEFAULT_LOCATION_BIAS;
+            System.out.printf(
+                "[DazaiKindle] ⚠️  No calibration file provided — using defaults (bytesPerLocation=%.2f, bias=%.2f). Heading locations may be approximate.%n",
+                ctx.bytesPerLocation, ctx.locationBias
+            );
+            return StepResult.CONTINUE;
+        }
+
         CalibrationFitter fitter = new CalibrationFitter();
 
         Map<String, Integer> targets = fitter.parseCalibrationFile(args.calibrate());

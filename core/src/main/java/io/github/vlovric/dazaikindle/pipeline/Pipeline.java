@@ -54,7 +54,7 @@ public class Pipeline {
             new LoadEpubStep(),                     // extract zip, parse OPF/spine/metadata
             new ParseTocStep(),                     // NCX or XHTML TOC → List<TocEntry>
             new PrintCalibrationTemplateStep(args), // [EXIT] if --print-calibration-template
-            new FitCalibrationStep(args),           // least-squares fit from calibration file
+            new FitCalibrationStep(args),           // optional least-squares fit from calibration file (falls back to defaults)
             new ResolveHeadingsStep(),              // byte offsets → Kindle locations
             new HeadingsOnlyStep(args),             // [EXIT] if --headings-only
             new ParseClippingsStep(args),           // Fyodor subprocess → List<Clipping>

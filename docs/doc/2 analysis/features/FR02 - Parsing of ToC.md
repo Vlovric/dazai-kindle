@@ -3,7 +3,7 @@ The system should be able to parse ToC from the following ebook formats:
 - epub
 - azw3
 - mobi
-The ToC heading locations should be computed using the user calibration file.
+The ToC heading locations can optionally be calibrated using a user calibration file (falling back to default uncalibrated parameters when omitted).
 The user should be able to output only the ToC itself using a optional template.
 - - -
 # 2. Features
@@ -107,8 +107,8 @@ Link to wireframe
 
 | ID            | FR02_02                                                                                                                                                                                                                                                                                      |
 | ------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Requirement   | The system should compute ToC heading locations based on a user calibration file                                                                                                                                                                                                             |
-| Explanation   | The user will provide a calibration file with locations of some headings. The system will compute ToC heading locations and use the calibration file to calibrate the computed locations. The parsed ToC headings with their calibrated locations will be stored as objects for further use. |
+| Requirement   | The system should compute ToC heading locations, optionally calibrating them with a user calibration file                                                                                                                                                                                                            |
+| Explanation   | The user may optionally provide a calibration file with locations of some headings. If provided, the system uses it to fit a linear calibration model for computed ToC heading locations; if omitted (e.g. for books without headings or uncalibrated runs), the system falls back to default parameters (128 bytes/location, bias 0) with a warning. The parsed ToC headings with their computed locations are stored as objects for further use. |
 | Priority      |                                                                                                                                                                                                                                                                                              |
 | FR dependency |                                                                                                                                                                                                                                                                                              |
 ### 2.1. Happy path
@@ -128,8 +128,7 @@ Link to wireframe
 	**Given** the .epub was successfully loaded
 	**When** the ToC is parsed
 	**And** the parsed ToC is empty because no valid headings were found, or no TOC file (toc.ncx / nav.xhtml) is referenced in the EPUB manifest
-	**Then** the system should output an error
-	**And** the system should exit
+	**Then** the system should log a warning and continue with an empty TOC (in a full run without calibration, all clippings are placed under `(Before first heading)`; headings-only mode still exits with an error because no headings were resolved)
 #### **ID**: FR02_02-EC_02
 **Scenario**: A title has a typo
 	**Given** the .epub was successfully loaded

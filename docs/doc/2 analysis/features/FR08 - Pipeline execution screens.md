@@ -53,7 +53,7 @@ Link to diagram
 | ID            | FR08_02                                                                                                                                                                |
 | ------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Requirement   | Executing a headings-only run through the UI                                                                                                                           |
-| Explanation   | The user selects a book file, calibration file, and headings output template, then starts a headings-only run. Logs are streamed live and the outcome is shown on completion. Unlike calibration generation (FR08_01), the result is a new (or updated) library run entry — the book, calibration file, and generated headings output become part of a run folder in the Library, not a downloadable file. If the same book was already used in a different run type (a full run, or an earlier headings-only run), see FR08_03-EC_04 for what's preserved when the two are merged. Internal run behavior is documented in [[FR02 - Parsing of ToC]] and [[FR03 - Output templating]] |
+| Explanation   | The user selects a book file, optionally a calibration file, and a headings output template, then starts a headings-only run. Logs are streamed live and the outcome is shown on completion. Unlike calibration generation (FR08_01), the result is a new (or updated) library run entry — the book, optional calibration file, and generated headings output become part of a run folder in the Library, not a downloadable file. If the same book was already used in a different run type (a full run, or an earlier headings-only run), see FR08_03-EC_04 for what's preserved when the two are merged. Internal run behavior is documented in [[FR02 - Parsing of ToC]] and [[FR03 - Output templating]] |
 | Priority      |                                                                                                                                                                        |
 | FR dependency | FR02, FR03, FR06                                                                                                                                                       |
 ### 2.1. Happy path
@@ -63,7 +63,7 @@ Link to diagram
 | ----------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | **Scenario**      | Successful headings-only run                                                                                                                                                |
 | **Precondition**  |                                                                                                                                                                             |
-| **Trigger**       | User selects book, calibration file, and headings output template (upload or from library), optionally enables debug mode, and clicks Extract                               |
+| **Trigger**       | User selects book and headings output template (upload or from library), optionally selects a calibration file and/or enables debug mode, and clicks Extract |
 | **System action** | 1. Server starts the headings-only run<br>2. Log output is streamed to the UI via SSE<br>3. Run completes successfully                                                      |
 | **UI reaction**   | Log lines appear in real time; success notification shown when run completes                                                                                                |
 
@@ -71,7 +71,7 @@ Link to diagram
 #### **ID**: FR08_02-EC_01
 **Scenario**: Required field not selected
 	**Given** the user is on the Configure New Headings Only Run screen
-	**When** any required field (book, calibration file, or headings output template) has not been selected
+	**When** any required field (book or headings output template) has not been selected
 	**Then** the Extract button is disabled
 #### **ID**: FR08_02-EC_02
 **Scenario**: Run fails
@@ -93,7 +93,7 @@ Link to diagram
 | ID            | FR08_03                                                                                                                                                                                                                         |
 | ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Requirement   | Executing a full parsing run through the UI                                                                                                                                                                                     |
-| Explanation   | The user selects a book file, calibration file, output template, and optionally a clippings file (defaults to last uploaded), then starts a full run. Book and calibration each resolve to either a freshly uploaded file (still sitting in its not-yet-executed draft run) or an artifact reused from an existing **completed** run in the Library — not a separate flat pool of individually browsable uploads. The output template resolves differently: it's never run/draft-scoped, and is picked directly by filename from the flat pool of templates (see FR09), never from a run's draft or another completed run. Logs are streamed live and the outcome is shown on completion. Internal run behavior is documented in [[FR01 - Parsing of entries]], [[FR02 - Parsing of ToC]], and [[FR03 - Output templating]] |
+| Explanation   | The user selects a book file, optionally a calibration file, an output template, and optionally a clippings file (defaults to last uploaded), then starts a full run. Book and optional calibration each resolve to either a freshly uploaded file (still sitting in its not-yet-executed draft run) or an artifact reused from an existing **completed** run in the Library — not a separate flat pool of individually browsable uploads. The output template resolves differently: it's never run/draft-scoped, and is picked directly by filename from the flat pool of templates (see FR09), never from a run's draft or another completed run. Logs are streamed live and the outcome is shown on completion. Internal run behavior is documented in [[FR01 - Parsing of entries]], [[FR02 - Parsing of ToC]], and [[FR03 - Output templating]] |
 | Priority      |                                                                                                                                                                                                                                 |
 | FR dependency | FR01, FR02, FR03, FR06                                                                                                                                                                                                          |
 ### 2.1. Happy path
@@ -103,7 +103,7 @@ Link to diagram
 | ----------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | **Scenario**      | Successful full run with default clippings file                                                                                                                                                                                  |
 | **Precondition**  | A clippings file has been previously uploaded                                                                                                                                                                                    |
-| **Trigger**       | User selects book, calibration file, and output template (upload or from library); clippings file pre-filled with last uploaded; user optionally sets title, debug mode, overwrite Fyodor template; clicks Extract              |
+| **Trigger**       | User selects book and output template (upload or from library); clippings file pre-filled with last uploaded; user optionally selects a calibration file, sets title, debug mode, overwrite Fyodor template; clicks Extract              |
 | **System action** | 1. Server starts the full run<br>2. Log output is streamed to the UI via SSE<br>3. Run completes successfully                                                                                                                    |
 | **UI reaction**   | Log lines appear in real time; success notification shown when run completes                                                                                                                                                     |
 
@@ -121,7 +121,7 @@ Link to diagram
 #### **ID**: FR08_03-EC_01
 **Scenario**: Required field not selected
 	**Given** the user is on the Configure New Full Run screen
-	**When** any required field (book, calibration file, or output template) has not been selected
+	**When** any required field (book or output template) has not been selected
 	**Then** the Extract button is disabled
 #### **ID**: FR08_03-EC_02
 **Scenario**: No clippings file available and none uploaded

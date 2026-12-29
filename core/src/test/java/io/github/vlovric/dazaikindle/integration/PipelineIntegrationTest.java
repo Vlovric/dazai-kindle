@@ -23,12 +23,15 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.net.URL;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Stream;
+import java.util.zip.ZipEntry;
+import java.util.zip.ZipOutputStream;
 
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
 import static org.junit.jupiter.api.Assertions.*;
@@ -434,7 +437,151 @@ class PipelineIntegrationTest {
         }
     }
 
+    /** Optional calibration: full run succeeds without a calibration file using default parameters. */
+    @Test
+    void fullPipeline_withoutCalibration_rendersOutput() throws Exception {
+        assumeTrue(Files.exists(resourcePath("testing/book.azw3")),
+                "Testing fixture book.azw3 not present — skipping");
+
+        Path outputFile = tempDir.resolve("output-uncalibrated.md");
+        AppArgs args = new AppArgs(
+                resourcePath("testing/book.azw3"),
+                resourcePath("testing/clippings.jsonl"),
+                BOOK_TITLE,
+                resourcePath("testing/template.ftl"),
+                outputFile,
+                false, null, false,
+                null,
+                null, false
+        );
+
+        List<Clipping> clippings = loadClippingsFromJsonl("testing/clippings.jsonl");
+        FyodorParseResult fakeResult = new FyodorParseResult(
+                clippings, null, null, BOOK_TITLE, null, null);
+
+        try (var mocked = mockConstruction(FyodorClippingsParser.class,
+                (mock, ctx) -> when(mock.parse(any(), any(), any())).thenReturn(fakeResult))) {
+            new Pipeline(args).run();
+        }
+
+        assertTrue(Files.exists(outputFile), "Output file was not created");
+        String actual = Files.readString(outputFile);
+        assertFalse(actual.isBlank(), "Output file is empty");
+        assertTrue(actual.contains(BOOK_TITLE), "Output missing book title");
+    }
+
+    /** Optional calibration: headings-only run succeeds without a calibration file using default parameters. */
+    @Test
+    void headingsOnly_withoutCalibration_writesMarkdown() throws Exception {
+        assumeTrue(Files.exists(resourcePath("testing/book.azw3")),
+                "Testing fixture book.azw3 not present — skipping");
+
+        Path outputFile = tempDir.resolve("headings-uncalibrated.md");
+        AppArgs args = new AppArgs(
+                resourcePath("testing/book.azw3"),
+                null, "", null, outputFile,
+                true, null, false,
+                null,
+                null, false
+        );
+
+        new Pipeline(args).run();
+
+        assertTrue(Files.exists(outputFile), "Headings output file not created");
+        String content = Files.readString(outputFile);
+        assertFalse(content.isBlank(), "Headings output is empty");
+        assertTrue(content.contains("*(Location:"), "Output does not look like markdown headings");
+    }
+
+    /** Book with no TOC headings and no calibration completes a full run, placing clippings under "(Before first heading)". */
+    @Test
+    void fullPipeline_emptyTocWithoutCalibration_placesClippingsUnderBeforeFirstHeading() throws Exception {
+        Path emptyTocEpub = createEpubWithoutToc(tempDir.resolve("no-toc.epub"), "No Headings Book", "Some Author");
+        Path outputFile = tempDir.resolve("no-toc-output.md");
+
+        AppArgs args = new AppArgs(
+                emptyTocEpub,
+                resourcePath("testing/clippings.jsonl"),
+                "No Headings Book",
+                resourcePath("testing/template.ftl"),
+                outputFile,
+                false, null, false,
+                null,
+                null, false
+        );
+
+        List<Clipping> clippings = List.of(
+                new Clipping("No Headings Book", "Some Author", "highlight", "42", null, "2025", "A memorable quote")
+        );
+        FyodorParseResult fakeResult = new FyodorParseResult(
+                clippings, null, null, "No Headings Book", null, null);
+
+        try (var mocked = mockConstruction(FyodorClippingsParser.class,
+                (mock, ctx) -> when(mock.parse(any(), any(), any())).thenReturn(fakeResult))) {
+            new Pipeline(args).run();
+        }
+
+        assertTrue(Files.exists(outputFile), "Output file was not created");
+        String content = Files.readString(outputFile);
+        assertTrue(content.contains("(Before first heading)"), "Expected sentinel heading in output: " + content);
+        assertTrue(content.contains("A memorable quote"), "Expected clipping text in output: " + content);
+    }
+
+    /** Book with no TOC headings still fails on headings-only mode since there are no headings to output. */
+    @Test
+    void headingsOnly_emptyTocWithoutCalibration_throwsIOException() throws Exception {
+        Path emptyTocEpub = createEpubWithoutToc(tempDir.resolve("no-toc-headings.epub"), "No Headings Book", "Some Author");
+        Path outputFile = tempDir.resolve("no-toc-headings.md");
+
+        AppArgs args = new AppArgs(
+                emptyTocEpub,
+                null, "", null, outputFile,
+                true, null, false,
+                null,
+                null, false
+        );
+
+        assertThrows(IOException.class, () -> new Pipeline(args).run());
+        assertFalse(Files.exists(outputFile), "No headings file should be created when TOC is empty");
+    }
+
     // --- helpers ---
+
+    private static Path createEpubWithoutToc(Path target, String title, String author) throws IOException {
+        try (ZipOutputStream zos = new ZipOutputStream(Files.newOutputStream(target))) {
+            addZipEntry(zos, "META-INF/container.xml", """
+                <?xml version="1.0" encoding="UTF-8"?>
+                <container version="1.0" xmlns="urn:oasis:names:tc:opendocument:xmlns:container">
+                  <rootfiles>
+                    <rootfile full-path="OEBPS/content.opf" media-type="application/oebps-package+xml"/>
+                  </rootfiles>
+                </container>
+                """);
+            addZipEntry(zos, "OEBPS/content.opf", """
+                <?xml version="1.0" encoding="UTF-8"?>
+                <package xmlns="http://www.idpf.org/2007/opf" version="2.0">
+                  <metadata xmlns:dc="http://purl.org/dc/elements/1.1/">
+                    <dc:title>%s</dc:title>
+                    <dc:creator>%s</dc:creator>
+                  </metadata>
+                  <manifest>
+                    <item id="body" href="body.xhtml" media-type="application/xhtml+xml"/>
+                  </manifest>
+                  <spine>
+                    <itemref idref="body"/>
+                  </spine>
+                </package>
+                """.formatted(title, author));
+            addZipEntry(zos, "OEBPS/body.xhtml", "<html><body><p>Just text, no headings.</p></body></html>");
+        }
+        return target;
+    }
+
+    private static void addZipEntry(ZipOutputStream zos, String name, String content) throws IOException {
+        zos.putNextEntry(new ZipEntry(name));
+        zos.write(content.getBytes(StandardCharsets.UTF_8));
+        zos.closeEntry();
+    }
 
     private static Path resourcePath(String relativePath) {
         URL url = PipelineIntegrationTest.class.getClassLoader().getResource(relativePath);

@@ -16,7 +16,7 @@ public record AppArgs(
     boolean headingsOnly,              // --headings-only
     Path headingsTemplate,             // --headings-template (optional)
     boolean debug,                     // --debug
-    Path calibrate,                    // --calibrate      (required unless printCalibrationTemplate)
+    Path calibrate,                    // --calibrate      (optional)
     Path printCalibrationTemplate,     // --print-calibration-template
     boolean overwriteFyodorTemplate,   // --overwrite-fyodor-template
     Path outputDir                     // base directory for the title+author-derived filename when output is null (server use case); ignored by the CLI

@@ -24,21 +24,21 @@ The tool has three modes. Which mode is active depends on the flags you provide.
 
 | Mode | Required flags | When to use |
 |------|---------------|-------------|
-| **Generate calibration template** | `--book`, `--print-calibration-template` | First run on a new book to produce the calibration file you fill in |
-| **Headings only** | `--book`, `--calibrate`, `--headings-only` | Inspect all TOC headings with their computed Kindle locations |
-| **Normal run** | `--book`, `--calibrate`, `--clippings`, `--template` | Full extraction: clippings grouped under headings and rendered to a file |
+| **Generate calibration template** | `--book`, `--print-calibration-template` | Optional first run on a new book to produce the calibration file you fill in |
+| **Headings only** | `--book`, `--headings-only` | Inspect all TOC headings with their computed Kindle locations |
+| **Normal run** | `--book`, `--clippings`, `--template` | Full extraction: clippings grouped under headings and rendered to a file |
 
-`--calibrate` is **mandatory for all modes except** `--print-calibration-template`.
+`--calibrate` is **optional** for modes 2 and 3. Providing a calibration file is recommended for accurate chapter locations; when omitted, the tool falls back to default uncalibrated parameters (`128` bytes/location, bias `0`) and prints a warning. Books with no TOC headings can still complete a normal run without calibration (all clippings are placed under `(Before first heading)`).
 
 ---
 
 ## Typical First-Time Workflow
 
 ```
-1. Run --print-calibration-template  →  get calib.txt with all TOC headings
-2. Open calib.txt, fill in Kindle locations for 2+ headings you can verify
-3. Run --headings-only               →  verify all heading locations look correct
-4. Run normal mode                   →  produce the final output file
+1. (Optional) Run --print-calibration-template  →  get calib.txt with all TOC headings
+2. (Optional) Open calib.txt, fill in Kindle locations for 2+ headings you can verify
+3. (Optional) Run --headings-only               →  verify all heading locations look correct
+4. Run normal mode                              →  produce the final output file
 ```
 
 ---
@@ -76,16 +76,15 @@ Calibre converts the book to `.epub` in the same directory before TOC parsing. I
 
 ## Mode 2 — Headings Only
 
-Runs the full calibration pipeline and writes all resolved TOC headings with their computed Kindle locations to a file. Does **not** require a clippings file or output template.
+Resolves all TOC headings with their computed Kindle locations (using `--calibrate` if provided, or default uncalibrated parameters otherwise) and writes them to a file. Does **not** require a clippings file or output template.
 
-### Minimal (default template, derived output path)
+### Minimal (uncalibrated, default template, derived output path)
 ```bash
 java -jar kindle-parser.jar \
   --book book.epub \
-  --calibrate calib.txt \
   --headings-only
 ```
-Output file: `<BookTitle>_headings.md` (sanitised title, written to current directory). Uses the bundled default template: `## Title  *(Location: N)*`.
+Output file: `<BookTitle>_headings.md` (sanitised title, written to current directory). Uses the bundled default template: `## Title  *(Location: N)*`. Pass `--calibrate calib.txt` for calibrated locations.
 
 ### With explicit output path
 ```bash
@@ -141,17 +140,16 @@ java -jar kindle-parser.jar \
 
 ## Mode 3 — Normal Run
 
-Parses clippings via Fyodor, matches them to TOC headings using the calibration fit, groups them, and renders the result through your FreeMarker template.
+Parses clippings via Fyodor, matches them to TOC headings (using the calibration fit if `--calibrate` is provided, or default uncalibrated parameters otherwise), groups them, and renders the result through your FreeMarker template. If the EPUB has no TOC headings, a warning is logged and all clippings are grouped under `(Before first heading)`.
 
-### Minimal (derived output path)
+### Minimal (uncalibrated, derived output path)
 ```bash
 java -jar kindle-parser.jar \
   --book book.epub \
-  --calibrate calib.txt \
   --clippings "My Clippings.txt" \
   --template template.ftl
 ```
-Output file: `<BookTitle>.md` (sanitised title, written to current directory).
+Output file: `<BookTitle>.md` (sanitised title, written to current directory). Pass `--calibrate calib.txt` for calibrated heading locations.
 
 ### With explicit output path
 ```bash
@@ -230,7 +228,7 @@ java -jar kindle-parser.jar \
 | Flag | Required | Mode(s) | Description |
 |------|----------|---------|-------------|
 | `--book <path>` | **Always** | All | Path to `.epub`, `.azw3`, or `.mobi`. AZW3/MOBI are auto-converted to EPUB via Calibre's `ebook-convert`. If a sibling `.epub` already exists, conversion is skipped. |
-| `--calibrate <path>` | **Yes** (except mode 1) | 2, 3 | Path to a filled-in calibration file. Must exist. At least 2 valid heading–location pairs required. |
+| `--calibrate <path>` | No | 2, 3 | Optional path to a filled-in calibration file. When provided, must exist and contain at least 2 valid heading–location pairs. When omitted, defaults to 128 bytes/location with bias 0. |
 | `--clippings <path>` | **Yes** (mode 3 only) | 3 | Path to `My Clippings.txt` (or any Kindle clippings file). Passed to Fyodor for parsing. |
 | `--template <path>` | **Yes** (mode 3 only) | 3 | Path to a FreeMarker `.ftl` template for the clippings output. |
 | `--print-calibration-template <path>` | — | 1 | **Activates mode 1.** Path where the calibration template is written. Skips `--calibrate`, `--clippings`, and `--template`. |

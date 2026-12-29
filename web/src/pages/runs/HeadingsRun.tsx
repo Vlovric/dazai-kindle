@@ -16,10 +16,10 @@ export function HeadingsRun() {
     const [submitting, setSubmitting] = useState(false)
     const [error, setError] = useState<string | null>(null)
 
-    const canExtract = Boolean(bookRef && calibrationRef && headingsTemplateRef) && !submitting
+    const canExtract = Boolean(bookRef && headingsTemplateRef) && !submitting
 
     async function handleExtract() {
-        if (!bookRef || !calibrationRef || !headingsTemplateRef) {
+        if (!bookRef || !headingsTemplateRef) {
             return
         }
         setSubmitting(true)
@@ -27,7 +27,7 @@ export function HeadingsRun() {
         try {
             await executeHeadings({
                 bookRef,
-                calibrationRef,
+                calibrationRef: calibrationRef ?? undefined,
                 headingsTemplateRef,
                 debugMode,
             })
@@ -47,8 +47,8 @@ export function HeadingsRun() {
                 <ArtifactField type="book" draftId={draftId} onDraftIdResolved={setDraftId} onRefChange={setBookRef} />
             </RunStep>
 
-            <RunStep step={2} label="Select Calibration File">
-                <ArtifactField type="calibration" draftId={draftId} onDraftIdResolved={setDraftId} onRefChange={setCalibrationRef} />
+            <RunStep step={2} label="Select Calibration File (Optional)">
+                <ArtifactField type="calibration" draftId={draftId} onDraftIdResolved={setDraftId} onRefChange={setCalibrationRef} optional />
             </RunStep>
 
             <RunStep step={3} label="Select Headings Output Template">

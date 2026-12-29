@@ -20,10 +20,10 @@ export function FullRun() {
     const [submitting, setSubmitting] = useState(false)
     const [error, setError] = useState<string | null>(null)
 
-    const canExtract = Boolean(bookRef && calibrationRef && clippingsRef && templateRef) && !submitting
+    const canExtract = Boolean(bookRef && clippingsRef && templateRef) && !submitting
 
     async function handleExtract() {
-        if (!bookRef || !calibrationRef || !clippingsRef || !templateRef) {
+        if (!bookRef || !clippingsRef || !templateRef) {
             return
         }
         setSubmitting(true)
@@ -31,7 +31,7 @@ export function FullRun() {
         try {
             await executeFull({
                 bookRef,
-                calibrationRef,
+                calibrationRef: calibrationRef ?? undefined,
                 clippingsRef,
                 templateRef,
                 title: title.trim() ? title.trim() : undefined,
@@ -54,8 +54,8 @@ export function FullRun() {
                 <ArtifactField type="book" draftId={draftId} onDraftIdResolved={setDraftId} onRefChange={setBookRef} />
             </RunStep>
 
-            <RunStep step={2} label="Select Calibration File">
-                <ArtifactField type="calibration" draftId={draftId} onDraftIdResolved={setDraftId} onRefChange={setCalibrationRef} />
+            <RunStep step={2} label="Select Calibration File (Optional)">
+                <ArtifactField type="calibration" draftId={draftId} onDraftIdResolved={setDraftId} onRefChange={setCalibrationRef} optional />
             </RunStep>
 
             <RunStep step={3} label="Select Clippings File">

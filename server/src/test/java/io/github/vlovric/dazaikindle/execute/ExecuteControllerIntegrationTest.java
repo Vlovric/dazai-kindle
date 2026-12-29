@@ -41,12 +41,6 @@ class ExecuteControllerIntegrationTest extends IntegrationTestSupport {
     }
 
     @Test
-    void executeFullRun_missingCalibrationRef_returns400() throws Exception {
-        FullRunRequest request = new FullRunRequest("b", null, "clip", "t.ftl", null, false, false);
-        assertErrorMessage(postJson("/api/execute/full", request), 400, null);
-    }
-
-    @Test
     void executeFullRun_missingClippingsRef_returns400() throws Exception {
         FullRunRequest request = new FullRunRequest("b", "c", null, "t.ftl", null, false, false);
         assertErrorMessage(postJson("/api/execute/full", request), 400, null);
@@ -56,6 +50,13 @@ class ExecuteControllerIntegrationTest extends IntegrationTestSupport {
     void executeFullRun_missingTemplateRef_returns400() throws Exception {
         FullRunRequest request = new FullRunRequest("b", "c", "clip", null, null, false, false);
         assertErrorMessage(postJson("/api/execute/full", request), 400, null);
+    }
+
+    /** Optional calibration: omitting calibrationRef passes 400 validation and proceeds to file resolution. */
+    @Test
+    void executeFullRun_missingCalibrationRef_passesValidationToFileResolution() throws Exception {
+        FullRunRequest request = new FullRunRequest("bogus-book-ref", null, "clip", "bogus.ftl", null, false, false);
+        assertErrorMessage(postJson("/api/execute/full", request), 404, null);
     }
 
     /** FR08_03-EC_01 (adjacent): an unresolvable bookRef 404s before Calibre/Fyodor are ever touched. */
@@ -73,15 +74,16 @@ class ExecuteControllerIntegrationTest extends IntegrationTestSupport {
     }
 
     @Test
-    void executeHeadingsRun_missingCalibrationRef_returns400() throws Exception {
-        HeadingsRunRequest request = new HeadingsRunRequest("b", null, "h.ftl", false);
-        assertErrorMessage(postJson("/api/execute/headings", request), 400, null);
-    }
-
-    @Test
     void executeHeadingsRun_missingHeadingsTemplateRef_returns400() throws Exception {
         HeadingsRunRequest request = new HeadingsRunRequest("b", "c", null, false);
         assertErrorMessage(postJson("/api/execute/headings", request), 400, null);
+    }
+
+    /** Optional calibration: omitting calibrationRef passes 400 validation and proceeds to file resolution. */
+    @Test
+    void executeHeadingsRun_missingCalibrationRef_passesValidationToFileResolution() throws Exception {
+        HeadingsRunRequest request = new HeadingsRunRequest("bogus-book-ref", null, "bogus_h.ftl", false);
+        assertErrorMessage(postJson("/api/execute/headings", request), 404, null);
     }
 
     @Test
@@ -232,6 +234,80 @@ class ExecuteControllerIntegrationTest extends IntegrationTestSupport {
             .andExpect(MockMvcResultMatchers.status().isOk())
             .andExpect(MockMvcResultMatchers.jsonPath("$.artifacts.output").exists())
             .andExpect(MockMvcResultMatchers.jsonPath("$.artifacts.headingsOutput").exists());
+    }
+
+    /** Optional calibration: headings-only run succeeds without a calibration file. */
+    @Test
+    void executeHeadingsRun_withoutCalibration_createsLibraryEntryWithoutCalibrationArtifact() throws Exception {
+        assumeFixturesAvailable();
+
+        String draftId = uploadBookOnly();
+        storeTemplateDirectly("output-template_h.ftl", Files.readString(resourcePath("testing/output-template_h.ftl")));
+
+        HeadingsRunRequest request = new HeadingsRunRequest(draftId, null, "output-template_h.ftl", false);
+        mockMvc.perform(MockMvcRequestBuilders.post("/api/execute/headings")
+                .contentType("application/json")
+                .content(objectMapper.writeValueAsString(request)))
+            .andExpect(MockMvcResultMatchers.status().isAccepted())
+            .andExpect(MockMvcResultMatchers.jsonPath("$.runId").exists());
+
+        mockMvc.perform(MockMvcRequestBuilders.get("/api/runs/{name}", BOOK_TITLE))
+            .andExpect(MockMvcResultMatchers.status().isOk())
+            .andExpect(MockMvcResultMatchers.jsonPath("$.artifacts.headingsOutput").exists())
+            .andExpect(MockMvcResultMatchers.jsonPath("$.artifacts.calibration").doesNotExist())
+            .andExpect(MockMvcResultMatchers.jsonPath("$.highlightCount").value(0));
+    }
+
+    /** Optional calibration: full run succeeds without a calibration file. */
+    @Test
+    void executeFullRun_withoutCalibration_createsLibraryEntryWithoutCalibrationArtifact() throws Exception {
+        assumeFixturesAvailable();
+
+        String draftId = uploadBookOnly();
+        storeTemplateDirectly("output-template.ftl", Files.readString(resourcePath("testing/template.ftl")));
+        mockMvc.perform(multipart("/api/files/clippings", "irrelevant".getBytes(), "clippings.txt", "file"))
+            .andExpect(MockMvcResultMatchers.status().isCreated());
+
+        FullRunRequest request = new FullRunRequest(draftId, null, "present", "output-template.ftl", null, false, false);
+
+        try (var mocked = mockFyodor(BOOK_TITLE)) {
+            mockMvc.perform(MockMvcRequestBuilders.post("/api/execute/full")
+                    .contentType("application/json")
+                    .content(objectMapper.writeValueAsString(request)))
+                .andExpect(MockMvcResultMatchers.status().isAccepted())
+                .andExpect(MockMvcResultMatchers.jsonPath("$.runId").exists());
+        }
+
+        mockMvc.perform(MockMvcRequestBuilders.get("/api/runs/{name}", BOOK_TITLE))
+            .andExpect(MockMvcResultMatchers.status().isOk())
+            .andExpect(MockMvcResultMatchers.jsonPath("$.artifacts.output").exists())
+            .andExpect(MockMvcResultMatchers.jsonPath("$.artifacts.calibration").doesNotExist())
+            .andExpect(MockMvcResultMatchers.jsonPath("$.highlightCount").value(org.hamcrest.Matchers.greaterThan(0)));
+    }
+
+    /** Optional calibration: if calibration was uploaded into a draft then cleared, the unused file is not persisted. */
+    @Test
+    void executeFullRun_calibrationUploadedThenCleared_doesNotPersistUnusedCalibration() throws Exception {
+        assumeFixturesAvailable();
+
+        String draftId = uploadBookAndCalibration();
+        storeTemplateDirectly("output-template.ftl", Files.readString(resourcePath("testing/template.ftl")));
+        mockMvc.perform(multipart("/api/files/clippings", "irrelevant".getBytes(), "clippings.txt", "file"))
+            .andExpect(MockMvcResultMatchers.status().isCreated());
+
+        FullRunRequest request = new FullRunRequest(draftId, null, "present", "output-template.ftl", null, false, false);
+
+        try (var mocked = mockFyodor(BOOK_TITLE)) {
+            mockMvc.perform(MockMvcRequestBuilders.post("/api/execute/full")
+                    .contentType("application/json")
+                    .content(objectMapper.writeValueAsString(request)))
+                .andExpect(MockMvcResultMatchers.status().isAccepted());
+        }
+
+        mockMvc.perform(MockMvcRequestBuilders.get("/api/runs/{name}", BOOK_TITLE))
+            .andExpect(MockMvcResultMatchers.status().isOk())
+            .andExpect(MockMvcResultMatchers.jsonPath("$.artifacts.output").exists())
+            .andExpect(MockMvcResultMatchers.jsonPath("$.artifacts.calibration").doesNotExist());
     }
 
     // --- helpers ---

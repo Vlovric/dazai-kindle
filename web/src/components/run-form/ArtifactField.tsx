@@ -28,11 +28,12 @@ type Mode = "upload" | "library"
  * a freshly uploaded draft or a reused artifact from a completed run
  * (picked via the LibraryPickerModal popup).
  */
-export function ArtifactField({ type, draftId, onDraftIdResolved, onRefChange }: {
+export function ArtifactField({ type, draftId, onDraftIdResolved, onRefChange, optional = false }: {
     type: ArtifactType
     draftId: string | null
     onDraftIdResolved: (draftId: string) => void
     onRefChange: (ref: string | null) => void
+    optional?: boolean
 }) {
     const [mode, setMode] = useState<Mode>("upload")
     const [selectedName, setSelectedName] = useState<string | null>(null)
@@ -76,6 +77,12 @@ export function ArtifactField({ type, draftId, onDraftIdResolved, onRefChange }:
         setModalOpen(false)
     }
 
+    function handleClear() {
+        setSelectedName(null)
+        setError(null)
+        onRefChange(null)
+    }
+
     return (
         <div>
             <ModeToggle
@@ -101,6 +108,15 @@ export function ArtifactField({ type, draftId, onDraftIdResolved, onRefChange }:
                     className="w-full text-left bg-surface border border-outline-variant rounded-lg px-md py-sm text-body-md font-body text-on-surface hover:border-primary transition-colors"
                 >
                     {selectedName ?? "Choose from Library"}
+                </button>
+            )}
+            {optional && selectedName && (
+                <button
+                    type="button"
+                    onClick={handleClear}
+                    className="mt-sm text-label-md font-body text-secondary hover:text-primary transition-colors"
+                >
+                    Clear selection
                 </button>
             )}
             {error && <p className="font-body text-label-md text-error mt-sm">{error}</p>}

@@ -37,7 +37,7 @@ public class ArgsParser {
     @Option(name = "--debug", usage = "Write intermediate artifacts to a debug run directory")
     private boolean debug = false;
 
-    @Option(name = "--calibrate", usage = "Path to calibration file (e.g. 'Heading - 123')")
+    @Option(name = "--calibrate", usage = "Optional path to calibration file (e.g. 'Heading - 123')")
     private File calibrate;
 
     @Option(name = "--print-calibration-template", usage = "Write calibration template to path, then exit")
@@ -61,12 +61,6 @@ public class ArgsParser {
     private void validate() {
         boolean isPrinting = printCalibrationTemplate != null;
 
-        if (!isPrinting && calibrate == null) {
-            throw new IllegalArgumentException(
-                "[DazaiKindle] ❌ Calibration is mandatory.\n" +
-                "[DazaiKindle]    Provide --calibrate <file>, or run --print-calibration-template <path>."
-            );
-        }
         if (!isPrinting && calibrate != null && !calibrate.exists()) {
             throw new IllegalArgumentException(
                 "[DazaiKindle] ❌ Calibration file not found: " + calibrate.getPath()

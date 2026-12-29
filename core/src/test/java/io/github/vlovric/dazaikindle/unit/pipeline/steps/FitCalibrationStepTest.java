@@ -91,6 +91,30 @@ class FitCalibrationStepTest {
         }
     }
 
+    /** Optional calibration: no calibration file → falls back to default 128 bytes/loc, bias 0, warns and continues. */
+    @Test
+    void execute_noCalibrationFile_usesDefaultParametersAndContinues() throws Exception {
+        AppArgs args = argsWithCalibrate(null);
+        PipelineContext ctx = buildCtx();
+
+        ByteArrayOutputStream out = new ByteArrayOutputStream();
+        PrintStream original = System.out;
+        System.setOut(new PrintStream(out));
+        StepResult result;
+        try {
+            result = new FitCalibrationStep(args).execute(ctx);
+        } finally {
+            System.setOut(original);
+        }
+
+        assertEquals(StepResult.CONTINUE, result);
+        assertEquals(128.0, ctx.bytesPerLocation, 0.001);
+        assertEquals(0.0, ctx.locationBias, 0.001);
+        String output = out.toString(StandardCharsets.UTF_8);
+        assertTrue(output.contains("No calibration file provided") && output.contains("128.00"),
+            "Expected default-fallback warning in stdout, got: " + output);
+    }
+
     // ── helpers ───────────────────────────────────────────────────────────────
 
     private static AppArgs argsWithCalibrate(Path calibFile) {

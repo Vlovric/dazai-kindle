@@ -75,6 +75,9 @@ public class RunRepository {
      * refs (if any) already point at the draft that should back this run.
      */
     public Optional<Path> asExistingDraft(String ref) {
+        if (ref == null || ref.isBlank()) {
+            return Optional.empty();
+        }
         Path candidate = storageConfig.getLibraryPath().resolve(ref);
         return isDraft(candidate) ? Optional.of(candidate) : Optional.empty();
     }
