@@ -46,7 +46,6 @@ public class ExecuteService {
      */
     public ExecuteResponse executeFullRun(FullRunRequest request) {
         requireNonBlank(request.bookRef(), "bookRef");
-        requireNonBlank(request.calibrationRef(), "calibrationRef");
         requireNonBlank(request.clippingsRef(), "clippingsRef");
         requireNonBlank(request.templateRef(), "templateRef");
 
@@ -54,7 +53,7 @@ public class ExecuteService {
         String runId = draft.getFileName().toString();
 
         Path book = resolveIntoDraft(FileType.BOOK, request.bookRef(), draft);
-        Path calibration = resolveIntoDraft(FileType.CALIBRATION, request.calibrationRef(), draft);
+        Path calibration = resolveOptionalCalibration(request.calibrationRef(), draft);
         // Templates live flatly in the Templates storage path, not per-run -
         // they're never touched by finalize()'s delete-then-move, so no copy needed.
         Path template = requireArtifact(FileType.TEMPLATE, request.templateRef());
@@ -105,7 +104,6 @@ public class ExecuteService {
      */
     public ExecuteResponse executeHeadingsRun(HeadingsRunRequest request) {
         requireNonBlank(request.bookRef(), "bookRef");
-        requireNonBlank(request.calibrationRef(), "calibrationRef");
         requireNonBlank(request.headingsTemplateRef(), "headingsTemplateRef");
 
         Path draft = draftFolderAmong(request.bookRef(), request.calibrationRef())
@@ -113,7 +111,7 @@ public class ExecuteService {
         String runId = draft.getFileName().toString();
 
         Path book = resolveIntoDraft(FileType.BOOK, request.bookRef(), draft);
-        Path calibration = resolveIntoDraft(FileType.CALIBRATION, request.calibrationRef(), draft);
+        Path calibration = resolveOptionalCalibration(request.calibrationRef(), draft);
         Path headingsTemplate = requireArtifact(FileType.HEADING_TEMPLATE, request.headingsTemplateRef());
 
         AppArgs args = new AppArgs(
@@ -214,6 +212,18 @@ public class ExecuteService {
             .orElseThrow(() -> new FileReferenceNotFoundException(ref));
     }
 
+    private Path resolveOptionalCalibration(String calibrationRef, Path draft) {
+        if (calibrationRef == null || calibrationRef.isBlank()) {
+            // If the user uploaded a calibration file into this draft earlier
+            // and then cleared it before executing, drop the unused file so it
+            // doesn't get finalized into the completed run folder.
+            runRepository.findArtifact(draft, FileType.CALIBRATION.baseName())
+                .ifPresent(runRepository::delete);
+            return null;
+        }
+        return resolveIntoDraft(FileType.CALIBRATION, calibrationRef, draft);
+    }
+
     /**
      * Resolves a ref and, if it points at an artifact reused from a completed
      * library run rather than one already sitting in this draft, copies it
@@ -245,6 +255,7 @@ public class ExecuteService {
 
     private Optional<Path> draftFolderAmong(String... refs) {
         return Stream.of(refs)
+            .filter(ref -> ref != null && !ref.isBlank())
             .map(runRepository::asExistingDraft)
             .flatMap(Optional::stream)
             .findFirst();

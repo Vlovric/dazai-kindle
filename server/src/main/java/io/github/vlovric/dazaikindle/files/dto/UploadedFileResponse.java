@@ -11,5 +11,6 @@ import java.time.Instant;
 public record UploadedFileResponse(
     String name,
     Instant lastModified,
-    String draftId
+    String draftId,
+    String format
 ) {}

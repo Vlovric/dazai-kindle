@@ -1,6 +1,6 @@
 export interface FullRunRequest {
     bookRef: string
-    calibrationRef: string
+    calibrationRef?: string
     clippingsRef: string
     templateRef: string
     title?: string
@@ -19,7 +19,7 @@ export interface CalibrationRunRequest {
 
 export interface HeadingsRunRequest {
     bookRef: string
-    calibrationRef: string
+    calibrationRef?: string
     headingsTemplateRef: string
     debugMode: boolean
 }

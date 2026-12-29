@@ -7,12 +7,12 @@ Export your Kindle highlights and notes into any format you want, with your head
 
 ## What it does
 
-Kindle's `My Clippings.txt` gives you highlights and notes but no chapter information: entries are just raw text with a location number. dazai-kindle bridges that gap: it parses your eBook's table of contents, uses a small calibration step to map Kindle locations to chapters, and groups your clippings under the correct headings. The result is rendered through a [FreeMarker](https://freemarker.apache.org/) template you write, so the output format is entirely up to you.
+Kindle's `My Clippings.txt` gives you highlights and notes but no chapter information: entries are just raw text with a location number. dazai-kindle bridges that gap: for DRM-free `.azw3`/`.mobi` books it reads exact Kindle heading locations directly from the binary NCX index (no Calibre or calibration needed); for `.epub` books it parses the table of contents with an optional calibration step, then groups your clippings under the correct headings. The result is rendered through a [FreeMarker](https://freemarker.apache.org/) template you write, so the output format is entirely up to you.
 
 **This tool is for you if you:**
 - Want to export Kindle clippings locally, without cloud services or subscriptions
 - Want full control over the output format (Markdown, HTML, plain text, anything)
-- Are comfortable with a command-line tool and a one-time calibration step
+- Are comfortable with a command-line tool (with an optional one-time calibration step per book)
 - Want a user friendly GUI experience
 
 ## Prerequisites
@@ -31,7 +31,7 @@ Kindle's `My Clippings.txt` gives you highlights and notes but no chapter inform
   filename = "%{author} - %{title}.json"
   ```
 
-- **[Calibre](https://calibre-ebook.com/download)** (`ebook-convert` on PATH), required only if your book is `.azw3` or `.mobi`
+- **[Calibre](https://calibre-ebook.com/download)** (`ebook-convert` on PATH), optional — only needed as a fallback if a legacy `.azw3`/`.mobi` file has no embedded NCX index
 
 ## Installation
 
@@ -39,15 +39,15 @@ Download the latest `dazai-kindle-*.jar` (cli for CLI, server for GUI) from [Rel
 
 ## CLI
 
-dazai-kindle has three modes that you run in order for a new book:
+dazai-kindle has three modes. For DRM-free `.azw3`/`.mobi` books with an embedded NCX index, exact Kindle heading locations are read directly — skip straight to Step 2 or Step 3 without calibration or Calibre. For `.epub` books, calibration (Step 1 and `--calibrate`) is **optional** (recommended for accurate chapter locations; defaults to 128 bytes/location when omitted):
 
 | Step | Mode | Purpose |
 |------|------|---------|
-| 1 | Generate calibration template | Extract all TOC headings into a file you fill in |
+| 1 | Generate calibration template *(optional)* | Extract all TOC headings into a file you fill in |
 | 2 | Headings only | Verify the resolved chapter locations look correct |
 | 3 | Normal run | Produce your final output file |
 
-### Step 1 - Generate calibration template
+### Step 1 - Generate calibration template (optional)
 
 ```bash
 java -jar dazai-kindle.jar \
@@ -66,7 +66,7 @@ java -jar dazai-kindle.jar \
   --headings-only
 ```
 
-Fits a calibration model from your filled-in values and resolves locations for every TOC heading. Output goes to `<BookTitle>_headings.md` so you can verify the chapter locations make sense before running the full export.
+Fits a calibration model from your filled-in values (or uses default uncalibrated parameters of 128 bytes/location if `--calibrate` is omitted) and resolves locations for every TOC heading. Output goes to `<BookTitle>_headings.md` so you can verify the chapter locations make sense before running the full export.
 
 ### Step 3 - Export clippings
 
@@ -78,7 +78,7 @@ java -jar dazai-kindle.jar \
   --template template.ftl
 ```
 
-Parses your clippings via Fyodor, groups them under the resolved headings, and renders the result through your FreeMarker template. Output goes to `<BookTitle>.md` by default.
+Parses your clippings via Fyodor, groups them under the resolved headings, and renders the result through your FreeMarker template. `--calibrate` is optional — omit it to use default uncalibrated parameters (or for books with no headings, where all clippings are grouped under `(Before first heading)`). Output goes to `<BookTitle>.md` by default.
 
 ## Output template
 
@@ -118,13 +118,13 @@ Step 1 of the CLI flow: pick a book, optionally enable debug mode, and click Gen
 
 ![Headings only run](docs/doc/6%20maintenance/screenshots/headings_run.png)
 
-Step 2 of the CLI flow: pick a book, calibration file, and a headings output template, then Extract. Lets you sanity-check the resolved chapter locations before committing to a full export. Unlike calibration generation, this produces a Library entry.
+Step 2 of the CLI flow: pick a book, optionally a calibration file (automatically skipped with an info notice for `.azw3`/`.mobi` books), and a headings output template, then Extract. Lets you sanity-check the resolved chapter locations before committing to a full export. Unlike calibration generation, this produces a Library entry.
 
 ### Configure New Full Run
 
 ![Full run](docs/doc/6%20maintenance/screenshots/full_run.png)
 
-Step 3 of the CLI flow, as a form: pick a book and calibration file (upload fresh or reuse one from the Library), the clippings file defaults to the last one uploaded, pick an output template, optionally set a title, toggle debug mode, and hit Extract. Produces a new (or updated) entry in the Library.
+Step 3 of the CLI flow, as a form: pick a book and optionally a calibration file (upload fresh or reuse one from the Library; skipped automatically for `.azw3`/`.mobi` books), the clippings file defaults to the last one uploaded, pick an output template, optionally set a title, toggle debug mode, and hit Extract. Produces a new (or updated) entry in the Library.
 
 ### Library
 

@@ -11,7 +11,7 @@
 ## 2. The “128 bytes per location” rule is not a constant
 
 - **Observed:** For `80,000 Hours`, the implied bytes/location ranged from ~122 to ~134 across the book. For `Thinking in Systems`, it was ~143. Drift can exceed 100 locations.
-- **Lesson:** Never trust hardcoded 128. **Calibration is mandatory** for accurate output. The old JVM system properties are removed.
+- **Lesson:** Calibration is strongly recommended for accurate output, but it is **optional** because some books have no TOC headings (or fewer than 2 headings) and cannot be calibrated. When `--calibrate` is omitted, `FitCalibrationStep` logs a warning and falls back to `LocationResolver.DEFAULT_BYTES_PER_LOCATION` (`128.0`) and `DEFAULT_LOCATION_BIAS` (`0.0`). The old JVM system properties remain removed.
 
 ## 3. Fyodor’s `entry.loc` can be a range (e.g. `"1847-1852"`)
 
@@ -20,7 +20,9 @@
 
 ## 4. Highlight + Note pairing in templates
 
-- **Template logic:** The example `template.ftl` assumes a note immediately follows a highlight in the same group and uses `skipNext` to pair them. This relies on the **order** of clippings as returned by Fyodor (which preserves reading order). Do not reorder clippings arbitrarily before grouping.
+- **Template logic:** The example `template.ftl` assumes a note immediately follows its owning highlight in the same group and uses `skipNext` to pair them.
+- **Kindle quirk (Issue 33):** Kindle writes a Note *before* its Highlight in `My Clippings.txt`. Sorting only by `Clipping.location()` (range start) fails whenever a Note starts at the exact same location as its Highlight (e.g. Note `1006` + Highlight `1006-1007`, or Note `809` + Highlight `809-809`), leaving the Note before its Highlight so templates drop it or misattribute it to the preceding Highlight.
+- **Solution:** `ClippingOrderer` explicitly matches each Note to the Highlight whose `[location(), endLocation()]` covers it (disambiguating shared boundaries via exact `addedTimestamp()`, file proximity, and `endLocation == noteLoc`), emits each Note immediately after its owning Highlight, and anchors attached Notes to their Highlight's start location in `Grouper` so a pair is never split across a heading boundary. Both `FyodorClippingsParser` and `Grouper` apply `ClippingOrderer`.
 
 ## 5. Empty groups are not dropped
 
@@ -41,11 +43,10 @@
 
 - **Reason:** Different devices, different conversion pipelines, even different firmware versions change the mapping. Persisting calibration would be misleading. The `--calibrate` file is re‑fitted every run.
 
-## 11. `--headings-only` still requires `--calibrate`
+## 11. Calibration is optional in both `--headings-only` and normal runs
 
-- **Pitfall:** The feature spec and an old note in the usage doc implied calibration was optional for `--headings-only`. The `ArgsParser.validate()` only exempts `--print-calibration-template` from the mandatory calibration check — `--headings-only` is **not** exempt.
-- **Why:** The `HeadingsOnlyStep` renders `ctx.resolvedHeadings`, which is produced by `FitCalibrationStep` + `ResolveHeadingsStep`. Both run before `HeadingsOnlyStep` in the pipeline and both require the calibration fit to have been done.
-- **Risk:** A future agent reading the spec may try to "fix" the arg parser by removing the calibrate check for headings-only, which would cause a NullPointerException inside `FitCalibrationStep`.
+- **History:** Calibration used to be mandatory for both `--headings-only` and normal runs (`ArgsParser.validate()` previously threw when `--calibrate` was null, and `FitCalibrationStep` assumed a non-null file).
+- **Current behavior (Issue 30):** `--calibrate` / `calibrationRef` is optional for both modes. When omitted, `FitCalibrationStep` populates `ctx.bytesPerLocation = 128.0` and `ctx.locationBias = 0.0` and logs a warning so `ResolveHeadingsStep` and `HeadingsOnlyStep` continue seamlessly. Similarly, `ParseTocStep` logs a warning and continues with an empty list on books with no TOC headings so full runs still succeed (clippings fall into `(Before first heading)`), while `HeadingsOnlyStep` still throws if `resolvedHeadings` is empty.
 
 ## 12. `Grouper` Javadoc says empty groups are excluded — they are not
 
@@ -55,3 +56,10 @@
 ## 10. Anchor detection in raw HTML is naive
 
 - **Method:** Regex `\b(?:id|name|xml:id)\s*=\s*(["']?)anchor\1`. This works for well‑formed EPUBs but may fail if the attribute is split across lines or uses unusual quoting. No fallback to DOM parsing (because we need byte offsets). Future improvements could use a streaming parser to locate the exact byte position of the element start.
+
+## 13. Direct AZW3/MOBI NCX parsing (Issue 31)
+
+- **Exact location formula:** Unlike EPUB byte offsets (which drift and benefit from calibration), MOBI/KF8 NCX INDX entries store the exact uncompressed markup byte offset (`tag 1 = pos`), where Kindle locations are `floor(pos / 150) + 1` with 0 error on sideloaded DRM-free `.azw3`/`.mobi` files.
+- **Breadth-first INDX order:** Real KindleGen/Calibre NCX INDX records store all `depth=0` entries before `depth=1` entries. `NcxIndexParser` sorts entries by `(pos, depth, originalIndex)` so both display order and `Grouper`'s ascending-location binary search hold.
+- **Dual-format MOBI7+KF8:** EXTH tag `121` identifies the KF8 boundary record (either the `"BOUNDARY"` marker or the KF8 header record right after it), and KF8's `ncx_idx` is relative to the KF8 header record.
+- **Missing NCX fallback:** When `ncx_idx == 0xFFFFFFFF`, `LoadMobiStep` delegates cleanly to `EpubLoadingStrategy` (Calibre → EPUB) since legacy MOBI files without an NCX index can still have inline HTML TOCs/headings recoverable by Calibre. DRM-encrypted files (`encryptionType != 0`) fail immediately with `DrmEncryptedException`.

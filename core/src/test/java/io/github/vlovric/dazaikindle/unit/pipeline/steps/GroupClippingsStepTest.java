@@ -2,6 +2,7 @@ package io.github.vlovric.dazaikindle.unit.pipeline.steps;
 
 import io.github.vlovric.dazaikindle.models.Clipping;
 import io.github.vlovric.dazaikindle.models.Heading;
+import io.github.vlovric.dazaikindle.models.HeadingGroup;
 import io.github.vlovric.dazaikindle.models.TocEntry;
 import io.github.vlovric.dazaikindle.pipeline.PipelineContext;
 import io.github.vlovric.dazaikindle.pipeline.StepResult;
@@ -64,5 +65,26 @@ class GroupClippingsStepTest {
 
         int totalClippings = ctx.groups.stream().mapToInt(g -> g.clippings().size()).sum();
         assertEquals(0, totalClippings);
+    }
+
+    /** Issue 33: attached note stays with its highlight's heading group even if a heading sits inside the highlight span. */
+    @Test
+    void execute_noteAttachedToHighlightSpanningHeadingBoundary_staysInHighlightGroup() throws Exception {
+        Heading h1 = new Heading(new TocEntry("Chapter 1", "ch1.xhtml", null, 1), 0, 100);
+        Heading h2 = new Heading(new TocEntry("Chapter 2", "ch2.xhtml", null, 1), 0, 104);
+        Clipping note = new Clipping("Book", "Author", "note", "105", null, "Added on T1", "my note");
+        Clipping highlight = new Clipping("Book", "Author", "highlight", "102-105", null, "Added on T1", "my highlight");
+
+        PipelineContext ctx = new PipelineContext(null);
+        ctx.clippings = List.of(note, highlight);
+        ctx.resolvedHeadings = List.of(h1, h2);
+
+        new GroupClippingsStep().execute(ctx);
+
+        HeadingGroup ch1 = ctx.groups.stream().filter(g -> g.heading().title().equals("Chapter 1")).findFirst().orElseThrow();
+        HeadingGroup ch2 = ctx.groups.stream().filter(g -> g.heading().title().equals("Chapter 2")).findFirst().orElseThrow();
+
+        assertEquals(List.of(highlight, note), ch1.clippings(), "Highlight and attached note should stay paired in Chapter 1");
+        assertTrue(ch2.clippings().isEmpty(), "Note should not be orphaned into Chapter 2");
     }
 }

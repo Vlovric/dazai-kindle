@@ -17,8 +17,7 @@ import io.github.vlovric.dazaikindle.pipeline.StepResult;
 /**
  * Writes resolved headings with their Kindle locations to a file, then finishes the pipeline.
  * When {@code --headings-only} is not set, this step is a no-op and the pipeline continues.
- * Note: calibration is still required even for this step — {@link ResolveHeadingsStep} depends
- * on the fit from {@link FitCalibrationStep} and runs before this step regardless (see Agent Insights §11).
+ * Calibration is optional — when omitted, {@link ResolveHeadingsStep} uses default uncalibrated parameters.
  */
 public class HeadingsOnlyStep implements PipelineStep {
 

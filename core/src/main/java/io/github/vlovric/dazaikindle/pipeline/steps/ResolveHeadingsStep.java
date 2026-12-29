@@ -9,8 +9,9 @@ import io.github.vlovric.dazaikindle.pipeline.PipelineStep;
 import io.github.vlovric.dazaikindle.pipeline.StepResult;
 
 /**
- * Converts raw TOC entries into calibrated Kindle locations using the fit produced by
- * {@link FitCalibrationStep}. This is the last step that reads from {@link PipelineContext#epubLoader};
+ * Converts raw TOC entries into Kindle locations using the parameters produced by
+ * {@link FitCalibrationStep} (either calibrated from a calibration file or default uncalibrated values).
+ * This is the last step that reads from {@link PipelineContext#epubLoader};
  * after it completes the loader is no longer needed (though it stays in the context until
  * {@link PipelineContext#close()} is called).
  */

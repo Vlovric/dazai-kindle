@@ -4,6 +4,7 @@ export interface UploadedFileResponse {
     name: string
     lastModified: string
     draftId: string | null
+    format?: string
 }
 
 export interface FileListResponse {

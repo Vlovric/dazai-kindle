@@ -61,7 +61,7 @@ public class FilesService {
     public UploadedFileResponse uploadClippings(MultipartFile file) {
         validateExtension(file, ".txt");
         clippingsRepository.store(file);
-        return new UploadedFileResponse(file.getOriginalFilename(), Instant.now(), null);
+        return new UploadedFileResponse(file.getOriginalFilename(), Instant.now(), null, ".txt");
     }
 
     public FileListResponse listFiles(FileType type, String search, int page) {
@@ -101,7 +101,12 @@ public class FilesService {
         runRepository.findArtifact(draft, type.baseName()).ifPresent(runRepository::delete);
         runRepository.storeArtifact(file, draft, type.baseName() + extension);
 
-        return new UploadedFileResponse(file.getOriginalFilename(), Instant.now(), draft.getFileName().toString());
+        return new UploadedFileResponse(
+            file.getOriginalFilename(),
+            Instant.now(),
+            draft.getFileName().toString(),
+            extension.toLowerCase(Locale.ROOT)
+        );
     }
 
     /**
@@ -114,7 +119,12 @@ public class FilesService {
         String safeName = sanitizedFileName(file.getOriginalFilename());
         validateTemplateNaming(safeName, type);
         templateRepository.store(file, safeName);
-        return new UploadedFileResponse(file.getOriginalFilename(), Instant.now(), null);
+        return new UploadedFileResponse(
+            file.getOriginalFilename(),
+            Instant.now(),
+            null,
+            extensionOf(safeName).toLowerCase(Locale.ROOT)
+        );
     }
 
     /**
@@ -148,7 +158,12 @@ public class FilesService {
         return templateRepository.listFiles().stream()
             .filter(f -> isHeadingTemplate(f) == (type == FileType.HEADING_TEMPLATE))
             .filter(f -> matchesSearch(f, search))
-            .map(f -> new UploadedFileResponse(f.getFileName().toString(), templateRepository.lastModified(f), null))
+            .map(f -> new UploadedFileResponse(
+                f.getFileName().toString(),
+                templateRepository.lastModified(f),
+                null,
+                extensionOf(f.getFileName().toString()).toLowerCase(Locale.ROOT)
+            ))
             .sorted((a, b) -> b.lastModified().compareTo(a.lastModified()))
             .toList();
     }
@@ -186,7 +201,8 @@ public class FilesService {
             .map(artifact -> new UploadedFileResponse(
                 runDir.getFileName().toString(),
                 runRepository.lastModified(artifact),
-                null
+                null,
+                extensionOf(artifact.getFileName().toString()).toLowerCase(Locale.ROOT)
             ));
     }
 

@@ -1,6 +1,5 @@
 package io.github.vlovric.dazaikindle.pipeline.steps;
 
-import java.io.IOException;
 import java.util.List;
 
 import io.github.vlovric.dazaikindle.models.TocEntry;
@@ -12,7 +11,8 @@ import io.github.vlovric.dazaikindle.pipeline.StepResult;
 /**
  * Parses the EPUB table of contents into {@link PipelineContext#tocEntries}.
  * Supports both EPUB3 nav.xhtml and EPUB2 toc.ncx formats via {@link io.github.vlovric.dazaikindle.toc.TocParserResolver}.
- * Throws if the TOC is empty — an empty TOC means there is no structure to group clippings under.
+ * If the TOC is empty, logs a warning and continues with an empty list so books without headings
+ * can still complete a full run (clippings are grouped under "(Before first heading)").
  */
 public class ParseTocStep implements PipelineStep {
 
@@ -31,11 +31,12 @@ public class ParseTocStep implements PipelineStep {
         }
 
         if (tocEntries.isEmpty()) {
-            throw new IOException("[DazaiKindle] ❌ No TOC entries found. Does the EPUB contain a toc.ncx or nav.xhtml?");
+            System.out.println("[DazaiKindle] ⚠️  No TOC entries found — continuing without headings (clippings will be grouped under '(Before first heading)').");
+        } else {
+            System.out.println("[DazaiKindle] 📑 Found " + tocEntries.size() + " TOC entries.");
         }
 
         ctx.tocEntries = tocEntries;
-        System.out.println("[DazaiKindle] 📑 Found " + tocEntries.size() + " TOC entries.");
 
         return StepResult.CONTINUE;
     }

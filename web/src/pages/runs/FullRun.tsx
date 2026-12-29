@@ -11,6 +11,7 @@ export function FullRun() {
 
     const [draftId, setDraftId] = useState<string | null>(null)
     const [bookRef, setBookRef] = useState<string | null>(null)
+    const [bookFormat, setBookFormat] = useState<string | null>(null)
     const [calibrationRef, setCalibrationRef] = useState<string | null>(null)
     const [clippingsRef, setClippingsRef] = useState<string | null>("current")
     const [templateRef, setTemplateRef] = useState<string | null>(null)
@@ -20,10 +21,18 @@ export function FullRun() {
     const [submitting, setSubmitting] = useState(false)
     const [error, setError] = useState<string | null>(null)
 
-    const canExtract = Boolean(bookRef && calibrationRef && clippingsRef && templateRef) && !submitting
+    const isKindleBinary = bookFormat === ".azw3" || bookFormat === ".mobi"
+    const canExtract = Boolean(bookRef && clippingsRef && templateRef) && !submitting
+
+    function handleBookFormatChange(format: string | null) {
+        setBookFormat(format)
+        if (format === ".azw3" || format === ".mobi") {
+            setCalibrationRef(null)
+        }
+    }
 
     async function handleExtract() {
-        if (!bookRef || !calibrationRef || !clippingsRef || !templateRef) {
+        if (!bookRef || !clippingsRef || !templateRef) {
             return
         }
         setSubmitting(true)
@@ -31,7 +40,7 @@ export function FullRun() {
         try {
             await executeFull({
                 bookRef,
-                calibrationRef,
+                calibrationRef: isKindleBinary ? undefined : (calibrationRef ?? undefined),
                 clippingsRef,
                 templateRef,
                 title: title.trim() ? title.trim() : undefined,
@@ -51,11 +60,25 @@ export function FullRun() {
             <h2 className="font-headline text-headline-md text-primary mb-xl">Configure New Full Run</h2>
 
             <RunStep step={1} label="Select Book">
-                <ArtifactField type="book" draftId={draftId} onDraftIdResolved={setDraftId} onRefChange={setBookRef} />
+                <ArtifactField
+                    type="book"
+                    draftId={draftId}
+                    onDraftIdResolved={setDraftId}
+                    onRefChange={setBookRef}
+                    onFormatChange={handleBookFormatChange}
+                />
             </RunStep>
 
-            <RunStep step={2} label="Select Calibration File">
-                <ArtifactField type="calibration" draftId={draftId} onDraftIdResolved={setDraftId} onRefChange={setCalibrationRef} />
+            <RunStep step={2} label="Select Calibration File (Optional)">
+                {isKindleBinary ? (
+                    <div className="bg-surface border border-outline-variant rounded-lg px-md py-sm">
+                        <p className="font-body text-body-md text-secondary">
+                            Calibration is not required for AZW3/MOBI files — exact Kindle locations are read directly from the book.
+                        </p>
+                    </div>
+                ) : (
+                    <ArtifactField type="calibration" draftId={draftId} onDraftIdResolved={setDraftId} onRefChange={setCalibrationRef} optional />
+                )}
             </RunStep>
 
             <RunStep step={3} label="Select Clippings File">

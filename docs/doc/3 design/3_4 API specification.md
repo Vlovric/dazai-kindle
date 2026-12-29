@@ -501,9 +501,9 @@
 
 ### Success response
 
-| **Code:** | 201                                  |
-| --------- | ------------------------------------- |
-| **Data:** | `{ name, lastModified, draftId }`    |
+| **Code:** | 201                                         |
+| --------- | ------------------------------------------- |
+| **Data:** | `{ name, lastModified, draftId, format }`   |
 
 ### Error response
 
@@ -527,9 +527,9 @@
 
 ### Success response
 
-| **Code:** | 201                                |
-| --------- | ------------------------------------ |
-| **Data:** | `{ name, lastModified, draftId: null }` |
+| **Code:** | 201                                            |
+| --------- | ---------------------------------------------- |
+| **Data:** | `{ name, lastModified, draftId: null, format }` |
 
 ### Error response
 
@@ -549,9 +549,9 @@
 
 ### Success response
 
-| **Code:** | 201                                  |
-| --------- | ------------------------------------- |
-| **Data:** | `{ name, lastModified, draftId }`    |
+| **Code:** | 201                                         |
+| --------- | ------------------------------------------- |
+| **Data:** | `{ name, lastModified, draftId, format }`   |
 
 ### Error response
 
@@ -578,9 +578,9 @@
 
 ### Success response
 
-| **Code:** | 201                                      |
-| --------- | ------------------------------------------ |
-| **Data:** | `{ name, lastModified, draftId: null }`    |
+| **Code:** | 201                                            |
+| --------- | ---------------------------------------------- |
+| **Data:** | `{ name, lastModified, draftId: null, format }` |
 
 ### Error response
 
@@ -607,9 +607,9 @@
 
 ### Success response
 
-| **Code:** | 201                                      |
-| --------- | ------------------------------------------ |
-| **Data:** | `{ name, lastModified, draftId: null }`    |
+| **Code:** | 201                                            |
+| --------- | ---------------------------------------------- |
+| **Data:** | `{ name, lastModified, draftId: null, format }` |
 
 ### Error response
 
@@ -640,9 +640,9 @@
 
 ### Success response
 
-| **Code:** | 200                                                                          |
-| --------- | ----------------------------------------------------------------------------- |
-| **Data:** | `{ files: [{ name, lastModified, draftId: null }], totalPages, currentPage }` |
+| **Code:** | 200                                                                                   |
+| --------- | ------------------------------------------------------------------------------------- |
+| **Data:** | `{ files: [{ name, lastModified, draftId: null, format }], totalPages, currentPage }` |
 
 ### Error response
 
@@ -668,13 +668,19 @@
 | **Purpose:**          | Starting a full parsing run                                                                                    |
 | --------------------- | -------------------------------------------------------------------------------------------------------------- |
 | **Authentication:**   | `PUBLIC`                                                                                                       |
-| **Request payload:**  | `{ bookRef, calibrationRef, clippingsRef, templateRef, title?, debugMode, overwriteFyodorTemplate }`          |
+| **Request payload:**  | `{ bookRef, calibrationRef?, clippingsRef, templateRef, title?, debugMode, overwriteFyodorTemplate }`         |
 | **Response payload:** | Run ID for log streaming                                                                                       |
 
-> `bookRef` / `calibrationRef` are each resolved as *either* an existing run's title
+> `bookRef` and the optional `calibrationRef` are each resolved as *either* an existing run's title
 > (reusing that artifact from a completed run in the library — what "Choose from
 > Library" passes) *or* a `draftId` returned from a prior `POST /files/*` upload (a
-> freshly uploaded artifact still sitting in its draft folder). `templateRef` is
+> freshly uploaded artifact still sitting in its draft folder). For `.azw3`/`.mobi`
+> books with an embedded NCX index, exact Kindle heading locations are parsed
+> directly without Calibre or calibration (`calibrationRef` is not needed and is
+> ignored if present). For `.epub` books, when `calibrationRef` is omitted, `null`,
+> or blank, the pipeline runs without calibration (falling back to default
+> uncalibrated parameters; any calibration file previously uploaded into the same
+> draft is removed so it is not persisted). `templateRef` is
 > resolved differently: it's simply the template's filename in the Templates
 > storage path (see the `POST /files/template` note above) - never a run title or a
 > `draftId`, since templates aren't run/draft-scoped. `clippingsRef` is only checked
@@ -780,8 +786,13 @@
 | **Purpose:**          | Starting a headings-only parsing run                                  |
 | --------------------- | --------------------------------------------------------------------- |
 | **Authentication:**   | `PUBLIC`                                                              |
-| **Request payload:**  | `{ bookRef, calibrationRef, headingsTemplateRef, debugMode }`         |
+| **Request payload:**  | `{ bookRef, calibrationRef?, headingsTemplateRef, debugMode }`        |
 | **Response payload:** | Run ID for log streaming                                              |
+
+> `calibrationRef` is optional (same semantics as `POST /execute/full`): when
+> omitted, `null`, or blank, headings are resolved using default uncalibrated
+> parameters (`128` bytes/location, bias `0`) and no calibration artifact is
+> persisted.
 
 ### Success response
 

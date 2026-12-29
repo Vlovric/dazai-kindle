@@ -10,7 +10,9 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
-import java.io.IOException;
+import java.io.ByteArrayOutputStream;
+import java.io.PrintStream;
+import java.nio.charset.StandardCharsets;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -22,14 +24,29 @@ class ParseTocStepTest {
     @Mock
     EpubLoader mockLoader;
 
-    /** FR02_02-EC_01: empty TOC → IOException, pipeline stops. */
+    /** FR02_02-EC_01: empty TOC → logs warning, sets empty tocEntries, returns CONTINUE. */
     @Test
-    void execute_emptyToc_throwsIOException() throws Exception {
+    void execute_emptyToc_warnsAndContinuesWithEmptyList() throws Exception {
         try (var mocked = mockConstruction(TocParserResolver.class, (mock, ctx) ->
                 when(mock.parse()).thenReturn(List.of()))) {
 
             PipelineContext ctx = buildCtx();
-            assertThrows(IOException.class, () -> new ParseTocStep().execute(ctx));
+            ByteArrayOutputStream out = new ByteArrayOutputStream();
+            PrintStream original = System.out;
+            System.setOut(new PrintStream(out));
+            StepResult result;
+            try {
+                result = new ParseTocStep().execute(ctx);
+            } finally {
+                System.setOut(original);
+            }
+
+            assertEquals(StepResult.CONTINUE, result);
+            assertNotNull(ctx.tocEntries);
+            assertTrue(ctx.tocEntries.isEmpty());
+            String output = out.toString(StandardCharsets.UTF_8);
+            assertTrue(output.contains("No TOC entries found"),
+                "Expected empty-TOC warning in stdout, got: " + output);
         }
     }
 

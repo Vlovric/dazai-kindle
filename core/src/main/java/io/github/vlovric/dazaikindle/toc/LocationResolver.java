@@ -21,8 +21,8 @@ import io.github.vlovric.dazaikindle.models.TocEntry;
  */
 public class LocationResolver {
 
-    private static final double DEFAULT_BYTES_PER_LOCATION = 128.0;
-    private static final double DEFAULT_LOCATION_BIAS = 0.0;
+    public static final double DEFAULT_BYTES_PER_LOCATION = 128.0;
+    public static final double DEFAULT_LOCATION_BIAS = 0.0;
 
     private final EpubLoader loader;
     private final double bytesPerLocation;
